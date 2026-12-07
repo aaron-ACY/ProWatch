@@ -6,9 +6,9 @@
 export const APP_INFO = {
   name: 'ProWatch Health',
   tagline: 'Giai phap theo doi suc khoe thong minh',
-  version: '1.1.0',
-  buildNumber: 27,
-  releaseDate: '2026-11-10',
+  version: '1.1.1',
+  buildNumber: 28,
+  releaseDate: '2026-12-07',
   apkFileName: 'ProWatch-Health.apk',
   environment: 'development',
   packageName: 'com.prowatch.health',
