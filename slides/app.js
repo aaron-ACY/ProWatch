@@ -1,0 +1,1115 @@
+(() => {
+  "use strict";
+
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const totalSlides = slides.length;
+  let currentIdx = 0;
+
+  const progressBar = document.getElementById("progressBar");
+  const topProgress = document.querySelector(".top-progress");
+  const slideCounter = document.getElementById("slideCounter");
+  const slideCaption = document.getElementById("slideCaption");
+  const btnPrev = document.getElementById("btnPrev");
+  const btnNext = document.getElementById("btnNext");
+  const btnGrid = document.getElementById("btnGrid");
+  const btnCloseGrid = document.getElementById("btnCloseGrid");
+  const btnExportPdf = document.getElementById("btnExportPdf");
+  const btnFullscreen = document.getElementById("btnFullscreen");
+  const overviewModal = document.getElementById("overviewModal");
+  const overviewGrid = document.getElementById("overviewGrid");
+
+  const hasGsap = typeof window.gsap !== "undefined";
+  const hasChart = typeof window.Chart !== "undefined";
+  const hasWaapi = typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
+  const reducedMotionMq = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
+
+  const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
+  const EASE_LEAVE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+  let accChartInstance = null;
+  let lossChartInstance = null;
+  let chartInitTimer = null;
+  let ambientStartTimer = null;
+  let hashSyncTimer = null;
+  const nnSlideIdx = slides.findIndex((s) => Boolean(s.querySelector("#nnSvg")));
+  const aiChartSlideIdx = slides.findIndex((s) => Boolean(s.querySelector("#accChart")));
+
+  let hasInitializedFirstSlide = false;
+  const activeWaapiAnims = [];
+  let activeCounterRaf = null;
+  let activeAmbientTl = null;
+  let activeAmbientTimer = null;
+  let ppgRafId = null;
+
+  function cancelActiveWaapiAnims() {
+    for (let i = 0; i < activeWaapiAnims.length; i++) {
+      try {
+        activeWaapiAnims[i].cancel();
+      } catch (_) {}
+    }
+    activeWaapiAnims.length = 0;
+    if (activeCounterRaf !== null) {
+      cancelAnimationFrame(activeCounterRaf);
+      activeCounterRaf = null;
+    }
+  }
+
+  // Pre-decode hidden slide PNGs & pre-init Chart.js during idle time so zero slides hitch on first visit
+  function prewarmSlideAssets() {
+    const imgs = Array.from(document.querySelectorAll(".slide img"));
+    let idx = 0;
+    const step = () => {
+      if (idx >= imgs.length) {
+        if (aiChartSlideIdx >= 0 && !accChartInstance) {
+          initAiCharts(true);
+        }
+        return;
+      }
+      const img = imgs[idx++];
+      if (typeof img.decode === "function") {
+        img.decode().catch(() => {}).finally(() => {
+          setTimeout(step, 25);
+        });
+      } else {
+        setTimeout(step, 25);
+      }
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(step, { timeout: 600 });
+    } else {
+      setTimeout(step, 200);
+    }
+  }
+  prewarmSlideAssets();
+
+  // Preserve original text for animated metric counters so interruption/PDF export restores exact values
+  const darkBigBySlide = new WeakMap();
+  slides.forEach((s) => {
+    const bigs = Array.from(s.querySelectorAll(".dark-big"));
+    if (bigs.length) {
+      bigs.forEach((el) => {
+        if (!el.hasAttribute("data-final-text")) {
+          el.setAttribute("data-final-text", el.textContent.trim());
+        }
+      });
+      darkBigBySlide.set(s, bigs);
+    }
+  });
+
+  function stopAmbientSlideLoops() {
+    stopNNLoop();
+    if (chartInitTimer) {
+      clearTimeout(chartInitTimer);
+      chartInitTimer = null;
+    }
+    if (ambientStartTimer) {
+      clearTimeout(ambientStartTimer);
+      ambientStartTimer = null;
+    }
+    if (activeAmbientTimer) {
+      clearInterval(activeAmbientTimer);
+      activeAmbientTimer = null;
+    }
+    if (activeAmbientTl) {
+      activeAmbientTl.kill();
+      activeAmbientTl = null;
+      if (hasGsap) {
+        window.gsap.set(".hf-arrow, .watch-tag", { clearProps: "transform" });
+      }
+    }
+    const curSlide = slides[currentIdx];
+    if (curSlide) {
+      curSlide.querySelectorAll(".pipe5-node.is-pulsing").forEach((n) => n.classList.remove("is-pulsing"));
+    }
+  }
+
+  function resetSlideAnimatedProps(slideEl) {
+    if (!slideEl) return;
+    slideEl.classList.remove("leaving");
+    slideEl.querySelectorAll(".is-pulsing").forEach((n) => n.classList.remove("is-pulsing"));
+    const bigs = darkBigBySlide.get(slideEl);
+    if (bigs) {
+      for (let i = 0; i < bigs.length; i++) {
+        bigs[i].textContent = bigs[i].getAttribute("data-final-text");
+      }
+    }
+  }
+
+  function resetAllSlidesForStaticCapture() {
+    cancelActiveWaapiAnims();
+    stopAmbientSlideLoops();
+    stopPpgLoop();
+    slides.forEach((s, i) => {
+      resetSlideAnimatedProps(s);
+      s.classList.toggle("active", i === currentIdx);
+    });
+  }
+
+  // ==================== 1. SLIDE NAVIGATION & GPU CHOREOGRAPHY ====================
+  let overviewBuilt = false;
+  function buildOverviewGrid() {
+    if (overviewBuilt) {
+      const cards = overviewGrid.children;
+      for (let i = 0; i < cards.length; i++) {
+        cards[i].classList.toggle("current", i === currentIdx);
+      }
+      return;
+    }
+    overviewGrid.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    slides.forEach((s, i) => {
+      const card = document.createElement("button");
+      card.className = "ov-card" + (i === currentIdx ? " current" : "");
+      const title = s.getAttribute("data-title") || `Slide ${i + 1}`;
+      card.innerHTML = `<span class="ov-num mono">SLIDE ${String(i + 1).padStart(2, "0")}</span><strong>${title}</strong>`;
+      card.addEventListener("click", () => {
+        closeOverview(true);
+        goToSlide(i);
+      });
+      frag.appendChild(card);
+    });
+    overviewGrid.appendChild(frag);
+    overviewBuilt = true;
+  }
+
+  function openOverview() {
+    buildOverviewGrid();
+    overviewModal.classList.add("open");
+    overviewModal.setAttribute("aria-hidden", "false");
+    if (hasGsap && !reducedMotionMq.matches) {
+      const cards = overviewGrid.querySelectorAll(".ov-card");
+      window.gsap.killTweensOf([overviewModal, cards]);
+      window.gsap.fromTo(overviewModal, { opacity: 0 }, { opacity: 1, duration: 0.16, ease: "power2.out" });
+      window.gsap.fromTo(
+        cards,
+        { y: 10, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.22,
+          stagger: 0.01,
+          ease: "power2.out",
+          onComplete: () => {
+            window.gsap.set(cards, { clearProps: "transform,opacity" });
+          },
+        }
+      );
+    }
+  }
+
+  function closeOverview(immediate = false) {
+    if (!overviewModal.classList.contains("open")) return;
+    if (immediate || !hasGsap || reducedMotionMq.matches) {
+      if (hasGsap) window.gsap.killTweensOf(overviewModal);
+      overviewModal.style.opacity = "";
+      overviewModal.classList.remove("open");
+      overviewModal.setAttribute("aria-hidden", "true");
+      return;
+    }
+    window.gsap.to(overviewModal, {
+      opacity: 0,
+      duration: 0.14,
+      ease: "power2.in",
+      onComplete: () => {
+        overviewModal.style.opacity = "";
+        overviewModal.classList.remove("open");
+        overviewModal.setAttribute("aria-hidden", "true");
+      },
+    });
+  }
+
+  function startPipelineAmbientLoop(slideEl) {
+    if (reducedMotionMq.matches) return;
+    const nodes = Array.from(slideEl.querySelectorAll(".pipe5-node"));
+    if (!nodes.length) return;
+    let step = 0;
+    nodes[0].classList.add("is-pulsing");
+    activeAmbientTimer = setInterval(() => {
+      nodes[step].classList.remove("is-pulsing");
+      step = (step + 1) % nodes.length;
+      nodes[step].classList.add("is-pulsing");
+    }, 1250);
+  }
+
+  function startHybridAmbientLoop(slideEl) {
+    if (!hasGsap || reducedMotionMq.matches) return;
+    const arrows = slideEl.querySelectorAll(".hf-arrow");
+    if (!arrows.length) return;
+    activeAmbientTl = window.gsap.timeline({ repeat: -1, repeatDelay: 0.7 });
+    activeAmbientTl.to(arrows, {
+      x: 3,
+      duration: 0.42,
+      stagger: 0.2,
+      yoyo: true,
+      repeat: 1,
+      ease: "sine.inOut",
+    });
+  }
+
+  function animateMetricCounters(slideEl, delayMs) {
+    const bigEls = darkBigBySlide.get(slideEl);
+    if (!bigEls || reducedMotionMq.matches) return;
+    const specs = [];
+    for (let i = 0; i < bigEls.length; i++) {
+      const el = bigEls[i];
+      const finalStr = el.getAttribute("data-final-text") || el.textContent.trim();
+      const numMatch = finalStr.match(/^([+-]?\d+(?:\.\d+)?)(.*)$/);
+      if (!numMatch) continue;
+      specs.push({
+        el,
+        finalStr,
+        targetVal: parseFloat(numMatch[1]),
+        suffix: numMatch[2] || "",
+        decimals: numMatch[1].includes(".") ? numMatch[1].split(".")[1].length : 0,
+        lastText: "",
+      });
+    }
+    if (!specs.length) return;
+    const startT = performance.now() + delayMs;
+    const dur = 460;
+    function step(now) {
+      if (now < startT) {
+        activeCounterRaf = requestAnimationFrame(step);
+        return;
+      }
+      const p = Math.min(1, (now - startT) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      for (let i = 0; i < specs.length; i++) {
+        const s = specs[i];
+        const nextText = p >= 1 ? s.finalStr : (s.targetVal * eased).toFixed(s.decimals) + s.suffix;
+        if (nextText !== s.lastText) {
+          s.lastText = nextText;
+          s.el.textContent = nextText;
+        }
+      }
+      if (p < 1) {
+        activeCounterRaf = requestAnimationFrame(step);
+      } else {
+        activeCounterRaf = null;
+      }
+    }
+    activeCounterRaf = requestAnimationFrame(step);
+  }
+
+  // Off-Main-Thread Compositor WAAPI Reveal (zero getComputedStyle reflow, native 60/120/144Hz)
+  function waapiReveal(els, fromTransform, durationMs, staggerMs, baseDelayMs) {
+    if (!hasWaapi || !els) return;
+    const list = els instanceof Element ? [els] : els;
+    for (let i = 0; i < list.length; i++) {
+      const el = list[i];
+      if (!el) continue;
+      const anim = el.animate(
+        [
+          { transform: fromTransform, opacity: 0 },
+          { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 },
+        ],
+        {
+          duration: durationMs,
+          delay: baseDelayMs + i * staggerMs,
+          easing: EASE_OUT,
+          fill: "backwards",
+        }
+      );
+      activeWaapiAnims.push(anim);
+    }
+  }
+
+  function scheduleAmbient(fn, delayMs) {
+    ambientStartTimer = setTimeout(() => {
+      ambientStartTimer = null;
+      fn();
+    }, delayMs);
+  }
+
+  function animateSlideChoreography(slideEl, isInitialLoad = false) {
+    if (!hasWaapi || reducedMotionMq.matches) return;
+    const t0 = isInitialLoad ? 20 : 45;
+
+    // 1. Cover Slide
+    if (slideEl.classList.contains("slide-cover")) {
+      waapiReveal(slideEl.querySelector(".cover-topbar"), "translate3d(0, -10px, 0)", 320, 0, t0);
+      waapiReveal(slideEl.querySelectorAll(".cover-title > span"), "translate3d(0, 16px, 0)", 380, 50, t0 + 35);
+      waapiReveal(slideEl.querySelector(".cover-subtitle"), "translate3d(0, 10px, 0)", 340, 0, t0 + 140);
+      waapiReveal(slideEl.querySelector(".watch-minimal"), "translate3d(0, 12px, 0) scale(0.96)", 420, 0, t0 + 75);
+      waapiReveal(slideEl.querySelector(".cover-meta"), "translate3d(0, 10px, 0)", 320, 0, t0 + 180);
+      waapiReveal(slideEl.querySelector(".cover-strip"), "translate3d(18px, 0, 0)", 360, 0, t0 + 50);
+      return;
+    }
+
+    // 2. Agenda Slide (6 clean rows)
+    const agendaRows = slideEl.querySelectorAll(".agenda-row");
+    if (agendaRows.length) {
+      waapiReveal(agendaRows, "translate3d(-14px, 0, 0)", 300, 28, t0);
+      return;
+    }
+
+    // 3. Problem vs Needs (2 columns)
+    const missionCols = slideEl.querySelectorAll(".mission-col");
+    if (missionCols.length === 2) {
+      waapiReveal(missionCols[0], "translate3d(-12px, 0, 0)", 320, 0, t0);
+      waapiReveal(missionCols[1], "translate3d(12px, 0, 0)", 320, 0, t0 + 55);
+      return;
+    }
+
+    // 4. Audience, Objectives & Purpose (3 cards)
+    const purposeCards = slideEl.querySelectorAll(".purpose-card");
+    if (purposeCards.length) {
+      waapiReveal(purposeCards, "translate3d(0, 14px, 0)", 340, 45, t0);
+      return;
+    }
+
+    // 5. Edge-Cloud Hybrid Vision
+    if (slideEl.querySelector(".vision-block")) {
+      waapiReveal(slideEl.querySelector(".vision-text"), "translate3d(-12px, 0, 0)", 320, 0, t0);
+      waapiReveal(slideEl.querySelector(".hybrid-flow-box"), "translate3d(0, 12px, 0)", 340, 0, t0 + 45);
+      waapiReveal(slideEl.querySelector(".vision-callout"), "translate3d(0, 10px, 0)", 320, 0, t0 + 95);
+      scheduleAmbient(() => startHybridAmbientLoop(slideEl), 400);
+      return;
+    }
+
+    // 6. Hardware Schematic
+    const hwBox = slideEl.querySelector(".hw-img-box");
+    if (hwBox) {
+      waapiReveal(hwBox, "translate3d(0, 12px, 0)", 340, 0, t0);
+      waapiReveal(slideEl.querySelector(".hw-summary-panel"), "translate3d(12px, 0, 0)", 340, 0, t0 + 45);
+      return;
+    }
+
+    // 7 & 11. 5-Step TinyML Pipeline & 4-Step Software Ecosystem
+    const pipeTrack = slideEl.querySelector(".pipe5-track");
+    if (pipeTrack) {
+      waapiReveal(pipeTrack.querySelectorAll(".pipe5-node"), "translate3d(0, 12px, 0)", 320, 40, t0);
+      scheduleAmbient(() => startPipelineAmbientLoop(slideEl), 400);
+      return;
+    }
+
+    // 8. Neural Network Architecture
+    if (slideEl.querySelector("#nnSvg")) {
+      waapiReveal(slideEl.querySelector(".nn-box"), "translate3d(0, 12px, 0)", 320, 0, t0);
+      waapiReveal(slideEl.querySelector(".nn-specs-panel"), "translate3d(12px, 0, 0)", 320, 0, t0 + 45);
+      return;
+    }
+
+    // 9. MPU6050 Activity Flowchart
+    const actBox = slideEl.querySelector(".act-svg-box");
+    if (actBox) {
+      waapiReveal(actBox, "translate3d(0, 12px, 0)", 340, 0, t0);
+      return;
+    }
+
+    // 10. Binary Protocol Optimization
+    if (slideEl.querySelector(".tpl-proto-grid")) {
+      waapiReveal(slideEl.querySelectorAll(".proto-card"), "translate3d(0, 12px, 0)", 320, 55, t0);
+      waapiReveal(slideEl.querySelectorAll(".bin-slot"), "translate3d(0, 0, 0) scale(0.95)", 280, 40, t0 + 90);
+      waapiReveal(slideEl.querySelector(".benefits-box"), "translate3d(12px, 0, 0)", 340, 0, t0 + 45);
+      return;
+    }
+
+    // 12 & 13. Mobile App 4-Phone Mockup Showcase
+    const galleryItems = slideEl.querySelectorAll(".mobile-gallery-item");
+    if (galleryItems.length) {
+      waapiReveal(galleryItems, "translate3d(0, 14px, 0)", 340, 40, t0);
+      return;
+    }
+
+    // 14. Backend & ERD Database
+    const erdBox = slideEl.querySelector(".erd-svg-box");
+    if (erdBox) {
+      waapiReveal(erdBox, "translate3d(0, 12px, 0)", 340, 0, t0);
+      waapiReveal(slideEl.querySelector(".erd-highlights"), "translate3d(12px, 0, 0)", 340, 0, t0 + 45);
+      return;
+    }
+
+    // 15. AI Benchmarks
+    const aiGrid = slideEl.querySelector(".tpl-ai-grid");
+    if (aiGrid) {
+      waapiReveal(aiGrid.children, "translate3d(0, 12px, 0)", 340, 45, t0);
+      return;
+    }
+
+    // 16. Dark Charcoal System Metrics
+    const darkCards = slideEl.querySelectorAll(".dark-goal-card");
+    if (darkCards.length) {
+      waapiReveal(darkCards, "translate3d(0, 14px, 0)", 340, 50, t0);
+      animateMetricCounters(slideEl, t0 + 30);
+      waapiReveal(slideEl.querySelector(".dark-bottom-bar"), "translate3d(0, 10px, 0)", 300, 0, t0 + 120);
+      return;
+    }
+
+    // 17. Finale Slide (Contributions + Roadmap)
+    if (slideEl.querySelector(".tpl-finale-grid")) {
+      waapiReveal(slideEl.querySelector(".bcg-quadrant-wrap"), "translate3d(-12px, 0, 0)", 340, 0, t0);
+      waapiReveal(slideEl.querySelector(".pest-roadmap-wrap"), "translate3d(12px, 0, 0)", 340, 0, t0 + 45);
+    }
+  }
+
+  function goToSlide(idx) {
+    const target = Math.max(0, Math.min(totalSlides - 1, idx));
+    if (hasInitializedFirstSlide && target === currentIdx) return;
+
+    const prevIdx = currentIdx;
+    const dir = target >= prevIdx ? 1 : -1;
+    const prevSlide = slides[prevIdx];
+    const nextSlide = slides[target];
+
+    cancelActiveWaapiAnims();
+    stopAmbientSlideLoops();
+
+    for (let i = 0; i < slides.length; i++) {
+      const s = slides[i];
+      if (i !== prevIdx && i !== target && (s.classList.contains("active") || s.classList.contains("leaving"))) {
+        s.classList.remove("active", "leaving");
+        resetSlideAnimatedProps(s);
+      }
+    }
+
+    resetSlideAnimatedProps(nextSlide);
+    currentIdx = target;
+
+    const ratio = (currentIdx + 1) / totalSlides;
+    progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    topProgress.setAttribute("aria-valuenow", String(currentIdx + 1));
+    slideCounter.textContent = `${String(currentIdx + 1).padStart(2, "0")} / ${String(totalSlides).padStart(2, "0")}`;
+    slideCaption.textContent = nextSlide.getAttribute("data-title") || "";
+
+    if (hashSyncTimer) clearTimeout(hashSyncTimer);
+    hashSyncTimer = setTimeout(() => {
+      window.history.replaceState(null, "", `#slide-${currentIdx + 1}`);
+      hashSyncTimer = null;
+    }, 120);
+
+    const canAnimateSlideTransition =
+      hasInitializedFirstSlide && prevSlide && prevSlide !== nextSlide && hasWaapi && !reducedMotionMq.matches;
+
+    if (canAnimateSlideTransition) {
+      resetSlideAnimatedProps(prevSlide);
+      prevSlide.classList.remove("active");
+      prevSlide.classList.add("leaving");
+      nextSlide.classList.remove("leaving");
+      nextSlide.classList.add("active");
+
+      const leaveAnim = prevSlide.animate(
+        [
+          { transform: "translate3d(0, 0, 0)" },
+          { transform: `translate3d(${-dir * 22}px, 0, 0)` },
+        ],
+        { duration: 250, easing: EASE_LEAVE, fill: "forwards" }
+      );
+      leaveAnim.onfinish = () => {
+        prevSlide.classList.remove("leaving");
+        try {
+          leaveAnim.cancel();
+        } catch (_) {}
+      };
+      activeWaapiAnims.push(leaveAnim);
+
+      const enterAnim = nextSlide.animate(
+        [
+          { transform: `translate3d(${dir * 26}px, 0, 0)`, opacity: 0 },
+          { transform: "translate3d(0, 0, 0)", opacity: 1 },
+        ],
+        { duration: 270, easing: EASE_OUT, fill: "backwards" }
+      );
+      activeWaapiAnims.push(enterAnim);
+    } else {
+      for (let i = 0; i < slides.length; i++) {
+        slides[i].classList.toggle("active", i === target);
+        slides[i].classList.remove("leaving");
+      }
+    }
+
+    const isInitial = !hasInitializedFirstSlide;
+    hasInitializedFirstSlide = true;
+
+    animateSlideChoreography(nextSlide, isInitial);
+
+    if (currentIdx === 0) startPpgLoop();
+    else stopPpgLoop();
+
+    if (currentIdx === nnSlideIdx) {
+      chartInitTimer = setTimeout(() => {
+        chartInitTimer = null;
+        if (currentIdx === nnSlideIdx) startNNLoop();
+      }, 320);
+    }
+    if (currentIdx === aiChartSlideIdx) {
+      chartInitTimer = setTimeout(() => {
+        chartInitTimer = null;
+        if (currentIdx === aiChartSlideIdx) initAiCharts(false);
+      }, 160);
+    }
+  }
+
+  btnPrev.addEventListener("click", () => goToSlide(currentIdx - 1));
+  btnNext.addEventListener("click", () => goToSlide(currentIdx + 1));
+  btnGrid.addEventListener("click", openOverview);
+  btnCloseGrid.addEventListener("click", () => closeOverview(false));
+
+  document.querySelectorAll("[data-goto-slide]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const targetIdx = parseInt(el.getAttribute("data-goto-slide"), 10);
+      if (!Number.isNaN(targetIdx)) goToSlide(targetIdx);
+    });
+  });
+
+  btnFullscreen.addEventListener("click", () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (overviewModal.classList.contains("open")) {
+      if (e.key === "Escape" || e.key.toLowerCase() === "g") closeOverview();
+      return;
+    }
+    if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+      if (document.activeElement?.tagName !== "BUTTON") {
+        e.preventDefault();
+        goToSlide(currentIdx + 1);
+      }
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      e.preventDefault();
+      goToSlide(currentIdx - 1);
+    } else if (e.key === "Home") {
+      goToSlide(0);
+    } else if (e.key === "End") {
+      goToSlide(totalSlides - 1);
+    } else if (e.key.toLowerCase() === "g") {
+      openOverview();
+    } else if (e.key.toLowerCase() === "f") {
+      btnFullscreen.click();
+    } else if (e.key.toLowerCase() === "p" && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      exportToPdf();
+    }
+  });
+
+  let touchStartX = 0;
+  document.addEventListener("touchstart", (e) => {
+    touchStartX = e.changedTouches[0].screenX;
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    const dx = e.changedTouches[0].screenX - touchStartX;
+    if (Math.abs(dx) > 55) {
+      goToSlide(dx < 0 ? currentIdx + 1 : currentIdx - 1);
+    }
+  }, { passive: true });
+
+  // ==================== 2. HERO PPG WAVE (TAUPE/ALABASTER ON CHARCOAL) ====================
+  const ppgCanvas = document.getElementById("ppgWaveCanvas");
+  const ppgCtx = ppgCanvas.getContext("2d");
+  const heroBpmEl = document.getElementById("heroBpm");
+  let ppgPhase = 0;
+
+  function ppgSample(t) {
+    const cyc = ((t % 1) + 1) % 1;
+    const sys = Math.exp(-Math.pow((cyc - 0.22) / 0.065, 2)) * 1.0;
+    const dic = Math.exp(-Math.pow((cyc - 0.44) / 0.085, 2)) * 0.42;
+    return sys + dic;
+  }
+
+  function drawPpgFrame(advance = false) {
+    const w = ppgCanvas.width;
+    const h = ppgCanvas.height;
+    ppgCtx.clearRect(0, 0, w, h);
+
+    ppgCtx.beginPath();
+    ppgCtx.strokeStyle = "#c7bba7";
+    ppgCtx.lineWidth = 2;
+    for (let x = 0; x < w; x++) {
+      const val = ppgSample((x / w) * 2.4 - ppgPhase);
+      const y = h - 8 - val * (h - 16);
+      if (x === 0) ppgCtx.moveTo(x, y);
+      else ppgCtx.lineTo(x, y);
+    }
+    ppgCtx.stroke();
+
+    if (advance) {
+      ppgPhase += 0.013;
+      if (Math.random() < 0.015) {
+        heroBpmEl.textContent = String(75 + Math.floor(Math.random() * 4));
+      }
+    }
+  }
+
+  function renderPpg() {
+    if (currentIdx !== 0) {
+      ppgRafId = null;
+      return;
+    }
+    drawPpgFrame(true);
+    ppgRafId = requestAnimationFrame(renderPpg);
+  }
+
+  function startPpgLoop() {
+    if (ppgRafId !== null || reducedMotionMq.matches) return;
+    ppgRafId = requestAnimationFrame(renderPpg);
+  }
+
+  function stopPpgLoop() {
+    if (ppgRafId !== null) {
+      cancelAnimationFrame(ppgRafId);
+      ppgRafId = null;
+    }
+  }
+
+  drawPpgFrame(false);
+
+  // ==================== 4. SLIDE 6 NEURAL NETWORK SVG (EDITORIAL THEME) ====================
+  const nnSvg = document.getElementById("nnSvg");
+  let nnLoopTl = null;
+  const nnLayers = [
+    { count: 6, x: 88, label: "Input (6)", color: "#262626", names: ["HR", "SpO₂", "Temp", "Height", "Weight", "BMI"] },
+    { count: 8, x: 224, label: "Hidden 1 (8)", color: "#a89882" },
+    { count: 6, x: 360, label: "Hidden 2 (6)", color: "#786a59" },
+    { count: 1, x: 488, label: "Output (Sigmoid)", color: "#262626", names: ["risk_level"] },
+  ];
+
+  function buildNeuralNetSvg() {
+    const h = 320;
+    let linesHtml = "";
+    let nodesHtml = "";
+    const coords = nnLayers.map((layer) => {
+      const gap = Math.min(36, (h - 56) / Math.max(1, layer.count - 1));
+      const startY = (h - 28 - gap * (layer.count - 1)) / 2;
+      return Array.from({ length: layer.count }, (_, idx) => ({
+        x: layer.x,
+        y: layer.count === 1 ? (h - 28) / 2 : startY + idx * gap,
+      }));
+    });
+
+    for (let l = 0; l < coords.length - 1; l++) {
+      for (const a of coords[l]) {
+        for (const b of coords[l + 1]) {
+          linesHtml += `<line class="nn-edge" data-layer="${l}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(34,34,34,0.16)" stroke-width="1.2" />`;
+        }
+      }
+    }
+
+    coords.forEach((layerPts, lIdx) => {
+      const layer = nnLayers[lIdx];
+      nodesHtml += `<text x="${layer.x}" y="308" text-anchor="middle" fill="#525252" font-size="11.5" font-weight="600" font-family="JetBrains Mono, monospace">${layer.label}</text>`;
+      layerPts.forEach((pt, nIdx) => {
+        nodesHtml += `<circle class="nn-node" data-layer="${lIdx}" cx="${pt.x}" cy="${pt.y}" r="11" fill="#f8f8f6" stroke="${layer.color}" stroke-width="2.4" />`;
+        if (layer.names && layer.names[nIdx]) {
+          const anchor = lIdx === 0 ? "end" : "start";
+          const dx = lIdx === 0 ? -17 : 17;
+          nodesHtml += `<text x="${pt.x + dx}" y="${pt.y + 4}" text-anchor="${anchor}" fill="#222222" font-size="12" font-weight="600" font-family="JetBrains Mono, monospace">${layer.names[nIdx]}</text>`;
+        }
+      });
+    });
+
+    nnSvg.innerHTML = `<g>${linesHtml}</g><g>${nodesHtml}</g>`;
+  }
+
+  const cachedNnNodes = () => nnSvg.querySelectorAll(".nn-node");
+  const cachedNnEdges = () => nnSvg.querySelectorAll(".nn-edge");
+
+  function stopNNLoop() {
+    if (!nnLoopTl) return;
+    nnLoopTl.kill();
+    nnLoopTl = null;
+    if (hasGsap) {
+      window.gsap.set(cachedNnNodes(), { fill: "#f8f8f6", attr: { r: 11 } });
+      window.gsap.set(cachedNnEdges(), { stroke: "rgba(34,34,34,0.16)", strokeWidth: 1.2 });
+    }
+  }
+
+  function startNNLoop() {
+    if (!hasGsap || reducedMotionMq.matches) return;
+    stopNNLoop();
+    nnLoopTl = window.gsap.timeline({ repeat: -1, repeatDelay: 0.35 });
+    for (let l = 0; l < 4; l++) {
+      const nodes = nnSvg.querySelectorAll(`.nn-node[data-layer="${l}"]`);
+      const edges = nnSvg.querySelectorAll(`.nn-edge[data-layer="${l}"]`);
+      const tStart = l * 0.28;
+      nnLoopTl.fromTo(
+        nodes,
+        { fill: "#f8f8f6", attr: { r: 11 } },
+        { fill: l === 3 || l === 0 ? "#262626" : "#a89882", attr: { r: l === 3 ? 14 : 12.8 }, duration: 0.24, yoyo: true, repeat: 1, ease: "power2.out" },
+        tStart
+      );
+      if (edges.length) {
+        nnLoopTl.fromTo(
+          edges,
+          { stroke: "rgba(34,34,34,0.16)", strokeWidth: 1.2 },
+          { stroke: "rgba(120,106,89,0.85)", strokeWidth: 2, duration: 0.24, yoyo: true, repeat: 1, ease: "power2.out" },
+          tStart + 0.06
+        );
+      }
+    }
+  }
+
+  buildNeuralNetSvg();
+
+  // ==================== 7. SLIDE 10 MOBILE MOCKUP ====================
+  const phoneScreen = document.getElementById("phoneScreen");
+  const mobileViews = {
+    dashboard: `
+      <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#767676"><span class="mono">PROWATCH</span><span class="mono">BLE CONNECTED</span></div>
+      <div style="background:#efede8;padding:12px;text-align:center">
+        <div class="mono" style="font-size:0.66rem;color:#786a59">TINYML RISK ASSESSMENT</div>
+        <div class="mono" style="font-size:1.5rem;font-weight:700;color:#222222">AN TOÀN</div>
+        <div class="mono" style="font-size:0.72rem;color:#525252">Score: 0.05 (Low)</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div style="background:#ffffff;border:1px solid rgba(34,34,34,0.12);padding:10px"><div style="font-size:0.66rem;color:#767676">NHỊP TIM</div><strong class="mono" style="font-size:1.15rem">76 BPM</strong></div>
+        <div style="background:#ffffff;border:1px solid rgba(34,34,34,0.12);padding:10px"><div style="font-size:0.66rem;color:#767676">OXY MÁU</div><strong class="mono" style="font-size:1.15rem">98 %</strong></div>
+      </div>
+      <div style="background:#262626;color:#ffffff;padding:10px;display:flex;justify-content:space-between;font-size:0.74rem">
+        <span>Steps: <strong class="mono">6,420</strong></span><span>Bat: <strong class="mono">90%</strong></span>
+      </div>`,
+    heartrate: `
+      <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#767676"><span class="mono">ĐO SINH TRẮC</span><span class="mono">0x2A37</span></div>
+      <div style="background:#efede8;padding:14px;text-align:center">
+        <div style="font-size:0.66rem;color:#786a59">LIVE PPG STREAM</div>
+        <div class="mono" style="font-size:2rem;font-weight:700">78 BPM</div>
+        <div style="font-size:0.7rem;color:#525252">IR: 84,320 · Tiếp xúc tốt</div>
+      </div>
+      <div style="background:#ffffff;border:1px solid rgba(34,34,34,0.12);padding:10px;font-size:0.72rem">
+        Lệnh BLE: <code>MEASURE_HR</code> → <code>DONE_HR:78</code>
+      </div>
+      <div style="background:#262626;color:#ffffff;padding:9px;text-align:center;font-size:0.74rem">Đồng bộ Supabase Realtime</div>`,
+    sport: `
+      <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#767676"><span class="mono">THỂ THAO</span><span class="mono">RUN · 2.4/s</span></div>
+      <div style="background:#efede8;padding:12px">
+        <div style="font-size:0.66rem;color:#786a59">CHẠY BỘ NGOÀI TRỜI</div>
+        <div class="mono" style="font-size:1.65rem;font-weight:700">00:24:18</div>
+        <div style="font-size:0.74rem;color:#525252">9.8 kcal/phút · 238 kcal</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.74rem">
+        <div style="background:#ffffff;border:1px solid rgba(34,34,34,0.12);padding:9px"><div>BPM TB</div><strong class="mono">134</strong></div>
+        <div style="background:#ffffff;border:1px solid rgba(34,34,34,0.12);padding:9px"><div>CHẾ ĐỘ</div><strong class="mono">RUN</strong></div>
+      </div>
+      <div style="background:#262626;color:#c7bba7;padding:9px;font-size:0.7rem">MPU6050 50Hz FIFO đang đếm bước</div>`,
+    security: `
+      <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#767676"><span class="mono">THỐNG KÊ</span><span class="mono">MFA 2FA</span></div>
+      <div style="background:#efede8;padding:11px;font-size:0.76rem">
+        <div style="color:#786a59;font-size:0.68rem;margin-bottom:4px">TRUNG BÌNH HÔM NAY</div>
+        <div style="display:flex;justify-content:space-between"><span>HR: <strong class="mono">74</strong></span><span>SpO₂: <strong class="mono">98%</strong></span><span>Risk: <strong class="mono">0.04</strong></span></div>
+      </div>
+      <div style="background:#ffffff;border:1px solid rgba(34,34,34,0.12);padding:10px;font-size:0.74rem">
+        <strong>Thông báo đồng bộ Watch</strong><br/><span style="color:#525252">Call · SMS · Water · Health Alert</span>
+      </div>
+      <div style="background:#262626;color:#ffffff;padding:9px;font-size:0.72rem">Supabase Auth JWT + RLS Active</div>`,
+  };
+
+  function setMobileScreen(key) {
+    if (!phoneScreen) return;
+    phoneScreen.innerHTML = mobileViews[key];
+    if (hasGsap) {
+      window.gsap.fromTo(phoneScreen.children, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.28, stagger: 0.04 });
+    }
+  }
+  if (phoneScreen) {
+    setMobileScreen("dashboard");
+
+    document.querySelectorAll(".m-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".m-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        setMobileScreen(tab.dataset.screen);
+      });
+    });
+  }
+
+  // ==================== 8. SLIDE 12 AI CHARTS (CHARCOAL & TAUPE PALETTE) ====================
+  function initAiCharts(forPrint = false) {
+    if (!hasChart) return;
+    const targetDpr = forPrint ? Math.max(window.devicePixelRatio || 1, 3) : window.devicePixelRatio || 1;
+    const animConfig = forPrint || reducedMotionMq.matches
+      ? false
+      : { duration: 760, easing: "easeOutQuart" };
+
+    if (accChartInstance) {
+      if (forPrint) {
+        accChartInstance.options.animation = false;
+        accChartInstance.options.devicePixelRatio = targetDpr;
+        accChartInstance.resize();
+        accChartInstance.update("none");
+        lossChartInstance.options.animation = false;
+        lossChartInstance.options.devicePixelRatio = targetDpr;
+        lossChartInstance.resize();
+        lossChartInstance.update("none");
+      } else if (!reducedMotionMq.matches) {
+        accChartInstance.options.animation = animConfig;
+        lossChartInstance.options.animation = animConfig;
+        accChartInstance.reset();
+        accChartInstance.update();
+        lossChartInstance.reset();
+        lossChartInstance.update();
+      }
+      return;
+    }
+
+    const epochs = Array.from({ length: 15 }, (_, i) => `E${i + 1}`);
+    const trainAcc = [0.933, 0.985, 0.994, 0.997, 0.9985, 0.9991, 0.9994, 0.9995, 0.9996, 0.9996, 0.9997, 0.9997, 0.9997, 0.9997, 0.9997];
+    const valAcc = [0.974, 0.993, 0.997, 0.9988, 0.9992, 0.9994, 0.9995, 0.9996, 0.9996, 0.9997, 0.9997, 0.9997, 0.9997, 0.9997, 0.9997];
+
+    const trainLoss = [0.175, 0.052, 0.026, 0.018, 0.014, 0.0125, 0.0119, 0.0115, 0.0113, 0.0112, 0.0111, 0.0111, 0.0110, 0.0110, 0.0110];
+    const valLoss = [0.088, 0.031, 0.019, 0.015, 0.013, 0.0121, 0.0116, 0.0114, 0.0112, 0.0111, 0.0111, 0.0111, 0.0111, 0.0111, 0.0111];
+
+    const commonOpts = {
+      responsive: true,
+      maintainAspectRatio: false,
+      devicePixelRatio: targetDpr,
+      animation: animConfig,
+      plugins: { legend: { labels: { color: "#222222", font: { size: 11 } } } },
+      scales: {
+        x: { grid: { color: "rgba(34,34,34,0.07)" }, ticks: { color: "#525252", font: { size: 10 } } },
+        y: { grid: { color: "rgba(34,34,34,0.07)" }, ticks: { color: "#525252", font: { size: 10 } } },
+      },
+    };
+
+    accChartInstance = new window.Chart(document.getElementById("accChart").getContext("2d"), {
+      type: "line",
+      data: {
+        labels: epochs,
+        datasets: [
+          { label: "Train Acc", data: trainAcc, borderColor: "#262626", backgroundColor: "rgba(38,38,38,0.08)", tension: 0.3, borderWidth: 2, pointRadius: 2 },
+          { label: "Val Acc", data: valAcc, borderColor: "#a89882", backgroundColor: "rgba(168,152,130,0.12)", tension: 0.3, borderWidth: 2, pointRadius: 2 },
+        ],
+      },
+      options: { ...commonOpts, scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 0.92, max: 1.002 } } },
+    });
+
+    lossChartInstance = new window.Chart(document.getElementById("lossChart").getContext("2d"), {
+      type: "line",
+      data: {
+        labels: epochs,
+        datasets: [
+          { label: "Train Loss", data: trainLoss, borderColor: "#262626", backgroundColor: "rgba(38,38,38,0.08)", tension: 0.3, borderWidth: 2, pointRadius: 2 },
+          { label: "Val Loss", data: valLoss, borderColor: "#786a59", backgroundColor: "rgba(120,106,89,0.12)", tension: 0.3, borderWidth: 2, pointRadius: 2 },
+        ],
+      },
+      options: { ...commonOpts, scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 0, max: 0.19 } } },
+    });
+  }
+
+  // ==================== 9. HIGH-QUALITY VECTOR PDF EXPORT ====================
+  function prepareForPrintSync() {
+    closeOverview(true);
+    resetAllSlidesForStaticCapture();
+    drawPpgFrame(false);
+
+    const aiSlide = aiChartSlideIdx >= 0 ? slides[aiChartSlideIdx] : null;
+    const needsPrepLayout = aiSlide && !aiSlide.classList.contains("active");
+    if (needsPrepLayout) aiSlide.classList.add("print-prep-hidden");
+    initAiCharts(true);
+    if (needsPrepLayout) aiSlide.classList.remove("print-prep-hidden");
+  }
+
+  async function prepareForPrint() {
+    prepareForPrintSync();
+    if (document.fonts && document.fonts.ready) {
+      try {
+        await document.fonts.ready;
+      } catch (_) {}
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+
+  async function prepareImagesForCapture() {
+    const restored = [];
+    const offline = window.__PROWATCH_OFFLINE_ASSETS || {};
+    const imgs = Array.from(document.querySelectorAll(".slide img"));
+    for (const img of imgs) {
+      const origSrc = img.getAttribute("src") || "";
+      if (!origSrc || origSrc.startsWith("data:")) continue;
+      let needsSwap = window.location.protocol === "file:";
+      if (!needsSwap) {
+        try {
+          const resp = await fetch(img.src);
+          if (!resp.ok) needsSwap = true;
+        } catch (_) {
+          needsSwap = true;
+        }
+      }
+      if (needsSwap) {
+        let replacementDataUrl = null;
+        if (offline.hardwareSchematicDataUrl && origSrc.includes("hardware-schematic")) {
+          replacementDataUrl = offline.hardwareSchematicDataUrl;
+        } else if (offline.viewAppDataUrls) {
+          const baseName = origSrc.split("/").pop();
+          if (baseName && offline.viewAppDataUrls[baseName]) {
+            replacementDataUrl = offline.viewAppDataUrls[baseName];
+          }
+        }
+        if (replacementDataUrl) {
+          img.src = replacementDataUrl;
+          restored.push(() => {
+            img.setAttribute("src", origSrc);
+          });
+        }
+      }
+      try {
+        await img.decode();
+      } catch (_) {}
+    }
+    return () => restored.forEach((fn) => fn());
+  }
+
+  function prepareStylesForCapture() {
+    const offline = window.__PROWATCH_OFFLINE_ASSETS || {};
+    let inlineStyle = null;
+    const isFileProtocol = window.location.protocol === "file:";
+    if (isFileProtocol && offline.stylesCss) {
+      inlineStyle = document.createElement("style");
+      inlineStyle.id = "__pdfInlineCss";
+      inlineStyle.textContent = offline.stylesCss;
+      document.head.appendChild(inlineStyle);
+    }
+    return () => {
+      if (inlineStyle && inlineStyle.parentNode) {
+        inlineStyle.parentNode.removeChild(inlineStyle);
+      }
+    };
+  }
+
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  async function exportToPdf() {
+    if (!btnExportPdf || btnExportPdf.disabled) return;
+    const labelEl = btnExportPdf.querySelector("span");
+    const prevLabel = labelEl ? labelEl.textContent : "";
+    btnExportPdf.disabled = true;
+    if (labelEl) labelEl.textContent = "Đang chuẩn bị...";
+
+    const canDirectExport =
+      typeof window.modernScreenshot?.domToCanvas === "function" &&
+      typeof window.jspdf?.jsPDF === "function";
+
+    if (!canDirectExport) {
+      try {
+        await prepareForPrint();
+        window.print();
+      } finally {
+        btnExportPdf.disabled = false;
+        if (labelEl) labelEl.textContent = prevLabel;
+      }
+      return;
+    }
+
+    const wasOnNN = currentIdx === nnSlideIdx;
+    let restoreImages = () => {};
+    let restoreStyles = () => {};
+    try {
+      closeOverview(true);
+      resetAllSlidesForStaticCapture();
+      drawPpgFrame(false);
+
+      if (document.fonts && document.fonts.ready) {
+        try {
+          await document.fonts.ready;
+        } catch (_) {}
+      }
+
+      restoreStyles = prepareStylesForCapture();
+      restoreImages = await prepareImagesForCapture();
+
+      const PDF_W = 1180;
+      const PDF_H = 664;
+      const CAPTURE_SCALE = 2.5;
+      const doc = new window.jspdf.jsPDF({
+        orientation: "landscape",
+        unit: "px",
+        format: [PDF_W, PDF_H],
+        hotfixes: ["px_scaling"],
+        compress: true,
+      });
+
+      for (let i = 0; i < slides.length; i++) {
+        const slideEl = slides[i];
+        if (labelEl) {
+          labelEl.textContent = `Xuất ${String(i + 1).padStart(2, "0")}/${String(totalSlides).padStart(2, "0")}...`;
+        }
+
+        const wasActive = slideEl.classList.contains("active");
+        slideEl.classList.add("pdf-capture-target");
+
+        if (i === 0) drawPpgFrame(false);
+        if (i === aiChartSlideIdx) initAiCharts(true);
+
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+        const captureOpts = {
+          width: PDF_W,
+          height: PDF_H,
+          scale: CAPTURE_SCALE,
+          backgroundColor: slideEl.classList.contains("slide-dark") || slideEl.classList.contains("slide-cover")
+            ? "#262626"
+            : "#f8f8f6",
+        };
+
+        let canvas;
+        try {
+          canvas = await window.modernScreenshot.domToCanvas(slideEl, captureOpts);
+        } catch (_) {
+          canvas = await window.modernScreenshot.domToCanvas(slideEl, { ...captureOpts, font: false });
+        }
+
+        slideEl.classList.remove("pdf-capture-target");
+        if (!wasActive) {
+          resetSlideAnimatedProps(slideEl);
+        }
+
+        const imgData = canvas.toDataURL("image/jpeg", 0.96);
+        if (i > 0) doc.addPage([PDF_W, PDF_H], "landscape");
+        doc.addImage(imgData, "JPEG", 0, 0, PDF_W, PDF_H, undefined, "FAST");
+      }
+
+      const pdfBlob = doc.output("blob");
+      triggerBlobDownload(pdfBlob, "ProWatch-AI-Presentation.pdf");
+    } catch (err) {
+      console.warn("Direct PDF export fallback to print dialog:", err);
+      slides.forEach((s) => s.classList.remove("pdf-capture-target"));
+      await prepareForPrint();
+      window.print();
+    } finally {
+      restoreImages();
+      restoreStyles();
+      if (wasOnNN || slides[currentIdx]) resumeAmbientForCurrentSlide();
+      btnExportPdf.disabled = false;
+      if (labelEl) labelEl.textContent = prevLabel;
+    }
+  }
+
+  function resumeAmbientForCurrentSlide() {
+    const curSlide = slides[currentIdx];
+    if (!curSlide) return;
+    if (currentIdx === 0) startPpgLoop();
+    if (currentIdx === nnSlideIdx) startNNLoop();
+    if (curSlide.querySelector(".pipe5-track")) startPipelineAmbientLoop(curSlide);
+    if (curSlide.querySelector(".vision-block")) startHybridAmbientLoop(curSlide);
+  }
+
+  if (btnExportPdf) {
+    btnExportPdf.addEventListener("click", exportToPdf);
+  }
+  window.addEventListener("beforeprint", prepareForPrintSync);
+  window.addEventListener("afterprint", resumeAmbientForCurrentSlide);
+
+  // ==================== INIT FROM URL HASH ====================
+  function syncFromHash() {
+    const hashMatch = window.location.hash.match(/^#slide-(\d+)$/);
+    const idx = hashMatch ? parseInt(hashMatch[1], 10) - 1 : 0;
+    goToSlide(Number.isNaN(idx) ? 0 : idx);
+  }
+  window.addEventListener("hashchange", syncFromHash);
+  syncFromHash();
+})();

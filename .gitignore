@@ -132,7 +132,7 @@ mobile/**/ios/Flutter/Flutter.podspec
 *.apk
 !mobile/ProWatch-Health.apk
 mobile/backend/data/*.db
-view-app/
+/view-app/
 supabase/.temp/
 
 # ------------------------------------------------------------------------------
