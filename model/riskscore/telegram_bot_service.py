@@ -380,19 +380,10 @@ def handle_health():
     }
 
     try:
-        url_hr = f"{supabase_url}/rest/v1/health_records?select=*&order=recorded_at.desc&limit=5"
+        url_hr = f"{supabase_url}/rest/v1/health_records?select=*,devices(device_id)&order=recorded_at.desc&limit=5"
         req_hr = urllib.request.Request(url_hr, headers=headers)
         with urllib.request.urlopen(req_hr, timeout=7) as resp:
             records = json.loads(resp.read().decode("utf-8"))
-
-        acts = []
-        try:
-            url_act = f"{supabase_url}/rest/v1/activities?select=*&order=recorded_at.desc&limit=1"
-            req_act = urllib.request.Request(url_act, headers=headers)
-            with urllib.request.urlopen(req_act, timeout=5) as resp:
-                acts = json.loads(resp.read().decode("utf-8"))
-        except Exception:
-            pass
 
         if not records:
             return (
@@ -421,7 +412,9 @@ def handle_health():
             if risk is None and rec.get("risk_score") is not None:
                 risk = rec["risk_score"]
                 risk_lvl = rec.get("risk_level")
-            if rec.get("device_id"):
+            if isinstance(rec.get("devices"), dict) and rec["devices"].get("device_id"):
+                dev_id = rec["devices"]["device_id"]
+            elif rec.get("device_id"):
                 dev_id = rec["device_id"]
 
         time_str = "Vừa đồng bộ"
@@ -482,20 +475,12 @@ def handle_health():
             risk_badge = f"🟢 *AN TOÀN / THẤP ({risk:.2f} / 1.00)*"
             advice = "✅ *Đánh giá:* Chỉ số sinh hiệu ổn định, tim mạch và nồng độ oxy hoàn toàn khỏe mạnh."
 
-        act_info = "Nghỉ ngơi"
-        if acts:
-            act_obj = acts[0]
-            act_name = act_obj.get("activity") or "Đo chủ động"
-            act_steps = act_obj.get("steps", 0)
-            act_info = f"{act_name}" + (f" ({act_steps:,} bước)" if act_steps else "")
-
         return (
             "❤️ *DỮ LIỆU SỨC KHỎE THỰC TẾ (SUPABASE CLOUD)*\n"
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"🏷️ *Thiết bị nguồn:* `{dev_id}`\n"
             f"🫀 *Nhịp tim (MAX30102):* {bpm_display}\n"
             f"🫁 *Oxy trong máu (SpO2):* {spo2_display}\n"
-            f"🏃 *Vận động (MPU6050):* `{act_info}`\n"
             f"⚠️ *Đánh giá AI TinyML:* {risk_badge}\n"
             f"{advice}\n"
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
