@@ -10,12 +10,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class DeviceRegistrationRequest {
-    private String deviceId;
-    private String deviceName;
-    private String macAddress;
-    private String userId;
-    private String model;
-    private String firmwareVersion;
-    private String connectionMode;
-    private String ipAddress;
+  private String deviceId;
+  private String deviceName;
+  private String userId;
+  private String model;
+  private String firmwareVersion;
 }

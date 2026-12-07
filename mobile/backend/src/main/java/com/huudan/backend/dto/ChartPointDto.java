@@ -10,9 +10,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChartPointDto {
-    private Double x;
-    private Double y;
-    private Integer value;
-    private String timestamp;
+  private Double x;
+  private Double y;
+  private Integer value;
+  private String timestamp;
 }
-

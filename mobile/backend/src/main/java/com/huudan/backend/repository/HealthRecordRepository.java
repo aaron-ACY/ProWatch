@@ -1,41 +1,44 @@
 package com.huudan.backend.repository;
 
 import com.huudan.backend.entity.HealthRecord;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 @Repository
 public interface HealthRecordRepository extends JpaRepository<HealthRecord, Long> {
 
-    List<HealthRecord> findByDeviceIdOrderByRecordedAtDesc(String deviceId, Pageable pageable);
+  List<HealthRecord> findByDevicePkOrderByRecordedAtDesc(Long devicePk, Pageable pageable);
 
-    List<HealthRecord> findByUserIdOrderByRecordedAtDesc(UUID userId, Pageable pageable);
+  List<HealthRecord> findByUserIdOrderByRecordedAtDesc(UUID userId, Pageable pageable);
 
-    Optional<HealthRecord> findTopByDeviceIdOrderByRecordedAtDesc(String deviceId);
+  Optional<HealthRecord> findTopByDevicePkOrderByRecordedAtDesc(Long devicePk);
 
-    Optional<HealthRecord> findTopByUserIdOrderByRecordedAtDesc(UUID userId);
+  Optional<HealthRecord> findTopByUserIdOrderByRecordedAtDesc(UUID userId);
 
-    boolean existsByDeviceIdAndOfflineSeq(String deviceId, Long offlineSeq);
+  boolean existsByDevicePkAndBootIdAndOfflineSeq(Long devicePk, Long bootId, Long offlineSeq);
 
-    List<HealthRecord> findByDeviceIdAndRecordedAtBetweenOrderByRecordedAtAsc(String deviceId, Instant start, Instant end);
+  List<HealthRecord> findByDevicePkAndRecordedAtBetweenOrderByRecordedAtAsc(
+      Long devicePk, Instant start, Instant end);
 
-    List<HealthRecord> findByDeviceIdAndRecordedAtBetweenOrderByRecordedAtDesc(String deviceId, Instant start, Instant end);
+  List<HealthRecord> findByDevicePkAndRecordedAtBetweenOrderByRecordedAtDesc(
+      Long devicePk, Instant start, Instant end);
 
-    List<HealthRecord> findByUserIdAndRecordedAtBetweenOrderByRecordedAtAsc(UUID userId, Instant start, Instant end);
+  List<HealthRecord> findByUserIdAndRecordedAtBetweenOrderByRecordedAtAsc(
+      UUID userId, Instant start, Instant end);
 
-    List<HealthRecord> findByUserIdAndRecordedAtBetweenOrderByRecordedAtDesc(UUID userId, Instant start, Instant end);
+  List<HealthRecord> findByUserIdAndRecordedAtBetweenOrderByRecordedAtDesc(
+      UUID userId, Instant start, Instant end);
 
-    long countByDeviceIdAndRecordedAtBetween(String deviceId, Instant start, Instant end);
+  long countByDevicePkAndRecordedAtBetween(Long devicePk, Instant start, Instant end);
 
-    long countByUserIdAndRecordedAtBetween(UUID userId, Instant start, Instant end);
+  long countByUserIdAndRecordedAtBetween(UUID userId, Instant start, Instant end);
 
-    long countByDeviceId(String deviceId);
+  long countByDevicePk(Long devicePk);
 
-    long countByUserId(UUID userId);
+  long countByUserId(UUID userId);
 }

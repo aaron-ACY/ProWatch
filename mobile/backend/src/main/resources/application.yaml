@@ -15,6 +15,8 @@ management:
 spring:
   application:
     name: prowatch-backend
+  main:
+    banner-mode: off
   profiles:
     # Mặc định dùng 'local' để khởi động ngay lập tức không phụ thuộc mạng/mật khẩu
     # Khi muốn kết nối trực tiếp Supabase, chuyển thành 'supabase'
@@ -71,6 +73,10 @@ spring:
 
 ---
 logging:
+  pattern:
+    console: "%clr(%d{HH:mm:ss}){faint} %clr(%-5level) %clr(%-20logger{0}){cyan} %clr(:){faint} %msg%n"
   level:
+    root: WARN
+    org.springframework.boot.StartupInfoLogger: INFO
     com.huudan.backend: INFO
-    org.springframework.web.socket: INFO
+    org.springframework.web.socket: WARN

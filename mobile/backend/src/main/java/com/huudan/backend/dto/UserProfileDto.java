@@ -10,16 +10,15 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class UserProfileDto {
-    private String userId;
-    private String email;
-    private String fullName;
-    private String avatarUrl;
-    private String gender;
-    private String dateOfBirth;
-    private Double height;
-    private Double weight;
-    private Integer age;
-    private String notes;
-    private Double bmi;
+  private String userId;
+  private String email;
+  private String fullName;
+  private String avatarUrl;
+  private String gender;
+  private String dateOfBirth;
+  private Double height;
+  private Double weight;
+  private Integer age;
+  private String notes;
+  private Double bmi;
 }
-

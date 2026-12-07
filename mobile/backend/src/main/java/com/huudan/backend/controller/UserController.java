@@ -14,19 +14,19 @@ import org.springframework.web.bind.annotation.*;
 @CrossOrigin(origins = "*")
 public class UserController {
 
-    private final UserProfileService userProfileService;
+  private final UserProfileService userProfileService;
 
-    @GetMapping("/profile")
-    public ResponseEntity<UserProfileDto> getProfile(@RequestParam String userId) {
-        return userProfileService.getProfile(userId)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
+  @GetMapping("/profile")
+  public ResponseEntity<UserProfileDto> getProfile(@RequestParam String userId) {
+    return userProfileService
+        .getProfile(userId)
+        .map(ResponseEntity::ok)
+        .orElse(ResponseEntity.notFound().build());
+  }
 
-    @PutMapping("/profile")
-    public ResponseEntity<UserProfileDto> updateProfile(@RequestBody UserProfileDto profileDto) {
-        UserProfileDto updated = userProfileService.updateProfile(profileDto);
-        return ResponseEntity.ok(updated);
-    }
+  @PutMapping("/profile")
+  public ResponseEntity<UserProfileDto> updateProfile(@RequestBody UserProfileDto profileDto) {
+    UserProfileDto updated = userProfileService.updateProfile(profileDto);
+    return ResponseEntity.ok(updated);
+  }
 }
-
