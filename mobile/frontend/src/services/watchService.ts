@@ -102,7 +102,6 @@ class WatchService {
     connected: false,
     deviceName: 'Chưa kết nối đồng hồ',
     battery: 0,
-    isCharging: false,
     lastSync: 'Chưa kết nối',
     firmwareVersion: '--',
     model: 'XIAO-ESP32-S3',
@@ -262,8 +261,6 @@ class WatchService {
   private currentActivity: string = 'Chưa có dữ liệu';
   private currentRiskScore: number | undefined = undefined;
   private currentRiskLevel: string | undefined = undefined;
-  private lastActivitySyncMs: number = 0;
-  private activitySyncTimer: any = null;
   private minHrToday: number = 0;
   private maxHrToday: number = 0;
   private avgSpO2Today: number = 0;
@@ -579,6 +576,15 @@ class WatchService {
     this.saveLocalCacheToStorage();
   }
 
+  // Cập nhật calo & trạng thái vận động tạm thời trên RAM cho Tab Thể thao (không ghi database, thoát app tự reset)
+  public recordLocalWorkout(addedCalories: number, activityName: string): void {
+    this.currentCalories = (this.currentCalories || 0) + Math.max(0, addedCalories);
+    if (activityName) {
+      this.currentActivity = activityName;
+    }
+    this.notifyStatusChange();
+  }
+
   public getHealthSummary(): HealthSummary {
     const bpms = this.hrHistory.map(h => h.bpm).filter(b => b > 0);
     const minHr = this.minHrToday > 0 ? this.minHrToday : (bpms.length > 0 ? Math.min(...bpms) : 0);
@@ -642,7 +648,6 @@ class WatchService {
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
     let dataChanged = false;
-    let activityChanged = false;
 
     if (battery !== undefined && battery !== this.watchStatus.battery) {
       this.watchStatus.battery = battery;
@@ -671,7 +676,6 @@ class WatchService {
         this.currentSteps = steps;
         this.currentCalories = Math.round(steps * 0.04);
         dataChanged = true;
-        activityChanged = true;
       }
     }
 
@@ -682,13 +686,7 @@ class WatchService {
         console.log(`🏃 [BLE ACTIVITY UPDATE] Trạng thái vận động MPU6050: ${cleanAct} (cũ: ${this.currentActivity})`);
         this.currentActivity = cleanAct;
         dataChanged = true;
-        activityChanged = true;
       }
-    }
-
-    // Tự động đồng bộ lên Spring Boot Backend & Supabase (Cách 4)
-    if (activityChanged) {
-      this.scheduleActivitySync();
     }
 
     // 0. Xử lý bản ghi Offline nhận qua BLE Characteristic 19b10005
@@ -915,78 +913,6 @@ class WatchService {
     }
   }
 
-  // Tự động lên lịch đồng bộ hoạt động & bước chân lên Supabase & Backend (Cách 4)
-  private scheduleActivitySync() {
-    const now = Date.now();
-    if (now - this.lastActivitySyncMs > 3500) {
-      this.lastActivitySyncMs = now;
-      if (this.activitySyncTimer) {
-        clearTimeout(this.activitySyncTimer);
-        this.activitySyncTimer = null;
-      }
-      this.syncCurrentActivityToBackend().catch(() => {});
-    } else if (!this.activitySyncTimer) {
-      this.activitySyncTimer = setTimeout(() => {
-        this.activitySyncTimer = null;
-        this.lastActivitySyncMs = Date.now();
-        this.syncCurrentActivityToBackend().catch(() => {});
-      }, 3000);
-    }
-  }
-
-  // Gửi trực tiếp bản ghi Activity (WALK, RUN, REST, SLEEP) lên Supabase và Spring Boot Backend
-  public async syncCurrentActivityToBackend() {
-    if (!this.currentUserId) return;
-    const act = this.currentActivity && this.currentActivity !== 'Chưa có dữ liệu' ? this.currentActivity : 'REST';
-    const st = this.currentSteps || 0;
-    const cal = this.currentCalories || Math.round(st * 0.04);
-    const timeIso = new Date().toISOString();
-    const seq = this.getNextOfflineSeq();
-
-    console.log(`☁️ [CÁCH 4 AUTO SYNC] Đồng bộ hoạt động '${act}' (${st} bước, ${cal} kcal, seq #${seq}) lên Supabase & Backend...`);
-
-    // 1. Đồng bộ lên Supabase Cloud (bảng activities)
-    try {
-      const res = await supabaseService.syncActivityRecord({
-        userId: this.currentUserId,
-        activity: act,
-        steps: st,
-        calories: cal,
-        offlineSeq: seq,
-        recordedAt: timeIso,
-      });
-      if (res && res.success) {
-        console.log(`☁️ [SUPABASE CÁCH 4 OK] Đã lưu thành công hoạt động '${act}' & ${st} bước lên bảng activities!`);
-      }
-    } catch (e) {
-      console.warn('[Supabase Activity Sync Error]', e);
-    }
-
-    // 2. Đồng bộ lên Spring Boot Backend (/devices/telemetry)
-    try {
-      await fetchWithTimeout(`${this.customization.apiServerUrl}/devices/telemetry`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          deviceId: 'XIAO-ESP32S3-PROWATCH-01',
-          userId: this.currentUserId,
-          steps: st,
-          calories: cal,
-          activity: act,
-          battery: this.watchStatus.battery,
-          isCharging: this.watchStatus.isCharging,
-          connectionMode: bleService.isConnected() ? 'BLE' : 'HYBRID',
-          timestamp: Math.floor(Date.now() / 1000),
-          offlineSeq: seq,
-        }),
-      }, 3000);
-      console.log(`✅ [BACKEND CÁCH 4 OK] Đã lưu thành công hoạt động '${act}' & ${st} bước lên Spring Boot!`);
-    } catch (err) {
-      console.warn('[Backend Activity Sync Error]', err);
-    }
-    this.saveLocalCacheToStorage();
-  }
-
   // Đăng ký nhận thông báo khi mất kết nối bất ngờ
   public onConnectionLost(listener: (reason: string) => void): () => void {
     this.connectionLostListeners.push(listener);
@@ -1080,10 +1006,7 @@ class WatchService {
       return true;
     }
     try {
-      const [healthRes, actRes] = await Promise.all([
-        supabaseService.getHealthHistory(50, targetUid),
-        supabaseService.getActivityHistory(20, targetUid),
-      ]);
+      const healthRes = await supabaseService.getHealthHistory(300, targetUid);
 
       // Nếu trong lúc chờ mạng mà user đã đăng xuất hoặc đổi tài khoản khác thì bỏ qua kết quả cũ
       if (this.currentUserId && this.currentUserId !== targetUid) {
@@ -1092,16 +1015,23 @@ class WatchService {
 
       if (healthRes.success && Array.isArray(healthRes.data)) {
         const records = healthRes.data;
-        const activities = actRes.success && Array.isArray(actRes.data) ? actRes.data : [];
 
-        if (records.length === 0 && activities.length === 0) {
-          // BẢO VỆ TÀI KHOẢN MỚI: Người dùng mới chưa có bản ghi nào trên Cloud, giữ trắng toàn bộ
-          this.resetUserData();
+        if (records.length === 0) {
+          // Chưa có bản ghi sức khỏe trên Cloud: xóa lịch sử HR/SpO2 cũ nhưng giữ nguyên dữ liệu vận động cục bộ (Tab Thể thao)
+          this.hrHistory = [];
+          this.spo2History = [];
+          this.currentBpm = 0;
+          this.currentSpO2 = 0;
+          this.currentRiskScore = undefined;
+          this.currentRiskLevel = undefined;
+          this.minHrToday = 0;
+          this.maxHrToday = 0;
+          this.avgSpO2Today = 0;
+          this.notifyStatusChange();
           try {
             await AsyncStorage.multiRemove([
               `${STORAGE_KEYS.LOCAL_HR_HISTORY}_${targetUid}`,
               `${STORAGE_KEYS.LOCAL_SPO2_HISTORY}_${targetUid}`,
-              `${STORAGE_KEYS.LOCAL_SUMMARY}_${targetUid}`,
             ]);
           } catch {}
           return true;
@@ -1175,37 +1105,11 @@ class WatchService {
           this.currentRiskLevel = undefined;
         }
 
-        // 4. Khôi phục bước chân, calo và trạng thái vận động từ bảng activities
-        if (activities.length > 0) {
-          const latestAct = activities[0];
-          const actSteps = latestAct.steps !== undefined && latestAct.steps !== null ? Number(latestAct.steps) : 0;
-          const actCal =
-            latestAct.calories !== undefined && latestAct.calories !== null
-              ? Math.round(Number(latestAct.calories))
-              : Math.round(actSteps * 0.04);
-          if (!bleService.isConnected() || this.currentSteps <= 0) {
-            this.currentSteps = actSteps;
-            this.currentCalories = actCal;
-          }
-          if (!bleService.isConnected() || !this.currentActivity || this.currentActivity === 'Chưa có dữ liệu') {
-            this.currentActivity = latestAct.activity || 'Đứng yên';
-          }
-        } else if (!bleService.isConnected()) {
-          this.currentSteps = 0;
-          this.currentCalories = 0;
-          this.currentActivity = records.length > 0 ? 'Đứng yên' : 'Chưa có dữ liệu';
-        }
-
-        // 5. Đồng bộ bộ đếm offline_seq với giá trị lớn nhất trên Supabase để không bị trùng số thứ tự
-        const maxHealthSeq = records.reduce((max: number, r: any) => {
+        // 4. Đồng bộ bộ đếm offline_seq với giá trị lớn nhất trên Supabase để không bị trùng số thứ tự
+        const maxRemoteSeq = records.reduce((max: number, r: any) => {
           const s = Number(r.offline_seq) || 0;
           return s > max ? s : max;
         }, 0);
-        const maxActSeq = activities.reduce((max: number, r: any) => {
-          const s = Number(r.offline_seq) || 0;
-          return s > max ? s : max;
-        }, 0);
-        const maxRemoteSeq = Math.max(maxHealthSeq, maxActSeq);
         if (maxRemoteSeq > this.offlineSeqCounter) {
           this.offlineSeqCounter = maxRemoteSeq;
           AsyncStorage.setItem(STORAGE_KEYS.OFFLINE_SEQ_COUNTER, String(this.offlineSeqCounter)).catch(() => {});
@@ -1216,13 +1120,9 @@ class WatchService {
             deviceId: 'XIAO-ESP32S3-PROWATCH-01',
             userId: targetUid,
             deviceName: this.watchStatus.deviceName !== 'Chưa kết nối đồng hồ' ? this.watchStatus.deviceName : 'ProWatch-S3 (XIAO ESP32-S3)',
-            macAddress: this.lastConnectedDevice?.address || this.watchStatus.bleAddress,
             model: this.watchStatus.model || 'Seeed XIAO ESP32-S3',
             firmwareVersion: this.watchStatus.firmwareVersion !== '--' ? this.watchStatus.firmwareVersion : WATCH_FIRMWARE_VERSION,
             batteryLevel: this.watchStatus.battery > 0 ? this.watchStatus.battery : 100,
-            isCharging: this.watchStatus.isCharging,
-            connectionMode: bleService.isConnected() ? 'BLE' : 'HYBRID',
-            ipAddress: bleService.isConnected() ? 'BLE-GATT-DIRECT' : '172.16.0.12',
             isOnline: true,
           }).catch(() => {});
         }
@@ -1265,7 +1165,6 @@ class WatchService {
         if (response.ok) {
           const data = await response.json();
           if (data.battery !== undefined) this.watchStatus.battery = data.battery;
-          if (data.isCharging !== undefined) this.watchStatus.isCharging = data.isCharging;
           if (data.isConnected === false) {
             this.watchStatus.connected = false;
             this.watchStatus.connectionState = 'lost';
@@ -1286,13 +1185,9 @@ class WatchService {
         deviceId: 'XIAO-ESP32S3-PROWATCH-01',
         userId: this.currentUserId,
         deviceName: this.watchStatus.deviceName !== 'Chưa kết nối đồng hồ' ? this.watchStatus.deviceName : 'ProWatch-S3 (XIAO ESP32-S3)',
-        macAddress: this.lastConnectedDevice?.address || this.watchStatus.bleAddress,
         model: this.watchStatus.model || 'Seeed XIAO ESP32-S3',
         firmwareVersion: this.watchStatus.firmwareVersion !== '--' ? this.watchStatus.firmwareVersion : WATCH_FIRMWARE_VERSION,
         batteryLevel: this.watchStatus.battery > 0 ? this.watchStatus.battery : 100,
-        isCharging: this.watchStatus.isCharging,
-        connectionMode: bleService.isConnected() ? 'BLE' : 'HYBRID',
-        ipAddress: bleService.isConnected() ? 'BLE-GATT-DIRECT' : '172.16.0.12',
         isOnline: true,
       }).catch(() => {});
     }
@@ -1403,7 +1298,6 @@ class WatchService {
                 activity: item.activity,
                 riskScore: item.riskScore,
                 riskLevel: item.riskLevel,
-                connectionMode: 'OFFLINE_SYNC',
                 timestamp: Math.floor(new Date(item.recordedAt).getTime() / 1000),
                 offlineSeq: item.offlineSeq,
               }),
@@ -1449,9 +1343,6 @@ class WatchService {
       const summaryPayload = {
         currentBpm: this.currentBpm,
         currentSpO2: this.currentSpO2,
-        currentSteps: this.currentSteps,
-        currentCalories: this.currentCalories,
-        currentActivity: this.currentActivity,
         currentRiskScore: this.currentRiskScore,
         currentRiskLevel: this.currentRiskLevel,
         minHrToday: this.minHrToday,
@@ -1459,8 +1350,8 @@ class WatchService {
         avgSpO2Today: this.avgSpO2Today,
       };
       await Promise.all([
-        AsyncStorage.setItem(hrKey, JSON.stringify(this.hrHistory.slice(0, 50))),
-        AsyncStorage.setItem(spo2Key, JSON.stringify(this.spo2History.slice(0, 50))),
+        AsyncStorage.setItem(hrKey, JSON.stringify(this.hrHistory.slice(0, 300))),
+        AsyncStorage.setItem(spo2Key, JSON.stringify(this.spo2History.slice(0, 300))),
         AsyncStorage.setItem(summaryKey, JSON.stringify(summaryPayload)),
       ]);
     } catch (e) {
@@ -1509,9 +1400,6 @@ class WatchService {
       if (summaryRaw) {
         const s = JSON.parse(summaryRaw);
         if (s && typeof s === 'object') {
-          if (s.currentSteps !== undefined) this.currentSteps = Number(s.currentSteps) || 0;
-          if (s.currentCalories !== undefined) this.currentCalories = Number(s.currentCalories) || 0;
-          if (s.currentActivity) this.currentActivity = s.currentActivity;
           if (s.currentRiskScore !== undefined) this.currentRiskScore = s.currentRiskScore;
           if (s.currentRiskLevel !== undefined) this.currentRiskLevel = s.currentRiskLevel;
           if (s.minHrToday !== undefined) this.minHrToday = Number(s.minHrToday) || 0;
@@ -1548,18 +1436,14 @@ class WatchService {
     // Lưu vào bộ nhớ máy ngay lập tức để giữ dữ liệu cho người dùng
     this.saveLocalCacheToStorage();
 
-    // 0. Đồng bộ thông tin phần cứng thiết bị lên bảng devices của Supabase (đảm bảo đầy đủ cột không bị null)
+    // 0. Đồng bộ thông tin phần cứng thiết bị lên bảng devices của Supabase
     supabaseService.syncDeviceStatus({
       deviceId: 'XIAO-ESP32S3-PROWATCH-01',
       userId: targetUid,
       deviceName: this.watchStatus.deviceName !== 'Chưa kết nối đồng hồ' ? this.watchStatus.deviceName : 'ProWatch-S3 (XIAO ESP32-S3)',
-      macAddress: this.lastConnectedDevice?.address || this.watchStatus.bleAddress,
       model: this.watchStatus.model || 'Seeed XIAO ESP32-S3',
       firmwareVersion: this.watchStatus.firmwareVersion !== '--' ? this.watchStatus.firmwareVersion : WATCH_FIRMWARE_VERSION,
       batteryLevel: this.watchStatus.battery > 0 ? this.watchStatus.battery : 100,
-      isCharging: this.watchStatus.isCharging,
-      connectionMode: bleService.isConnected() ? 'BLE' : 'HYBRID',
-      ipAddress: bleService.isConnected() ? 'BLE-GATT-DIRECT' : '172.16.0.12',
       isOnline: true,
     }).catch(() => {});
 
@@ -1619,12 +1503,6 @@ class WatchService {
         body: JSON.stringify({
           deviceId: 'XIAO-ESP32S3-PROWATCH-01',
           userId: targetUid,
-          macAddress:
-            this.lastConnectedDevice?.address &&
-            this.lastConnectedDevice.address !== 'Chưa kết nối' &&
-            this.lastConnectedDevice.address !== 'Đã kết nối'
-              ? this.lastConnectedDevice.address
-              : 'DC:54:75:E3:S3:01',
           firmwareVersion:
             this.watchStatus.firmwareVersion && this.watchStatus.firmwareVersion !== '--'
               ? this.watchStatus.firmwareVersion
@@ -1634,11 +1512,9 @@ class WatchService {
           steps: data.steps !== undefined ? data.steps : null,
           calories: data.calories !== undefined ? data.calories : null,
           battery: this.watchStatus.battery > 0 ? this.watchStatus.battery : 100,
-          isCharging: this.watchStatus.isCharging,
           activity: data.activity || undefined,
           riskScore: finalRiskScore,
           riskLevel: finalRiskLevel,
-          connectionMode: bleService.isConnected() ? 'BLE' : 'HYBRID',
           timestamp: Math.floor(Date.now() / 1000),
           offlineSeq: finalOfflineSeq,
         }),
@@ -1823,7 +1699,6 @@ class WatchService {
       disconnectReason: undefined,
       deviceName: deviceInfo.name || 'XIAO ESP32-S3',
       battery: deviceInfo.battery !== undefined ? deviceInfo.battery : (this.watchStatus.battery || 100),
-      isCharging: false,
       lastSync: timeStr,
       firmwareVersion: deviceInfo.firmwareVersion || WATCH_FIRMWARE_VERSION,
       model: deviceInfo.model || 'Seeed XIAO ESP32-S3',
@@ -1837,13 +1712,9 @@ class WatchService {
       deviceId: 'XIAO-ESP32S3-PROWATCH-01',
       userId: this.currentUserId,
       deviceName: this.watchStatus.deviceName,
-      macAddress: deviceInfo.address || 'DC:54:75:E3:S3:01',
       model: this.watchStatus.model,
       firmwareVersion: this.watchStatus.firmwareVersion,
       batteryLevel: this.watchStatus.battery,
-      isCharging: this.watchStatus.isCharging,
-      connectionMode: bleService.isConnected() ? 'BLE' : 'HYBRID',
-      ipAddress: bleService.isConnected() ? 'BLE-GATT-DIRECT' : '172.16.0.12',
       isOnline: true,
     }).catch(() => {});
 

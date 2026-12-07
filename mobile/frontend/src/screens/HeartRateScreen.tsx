@@ -337,13 +337,13 @@ export const HeartRateScreen: React.FC = () => {
                 <View style={[styles.statIconBadge, { backgroundColor: '#E0F2FE' }]}>
                   <Feather name="arrow-down-right" size={13} color="#0284C7" />
                 </View>
-                <Text style={styles.statLabel}>{t('Thấp nhất', 'Min')}</Text>
+                <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{t('Thấp nhất', 'Min')}</Text>
               </View>
-              <Text style={styles.statValue}>
+              <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {minBpm > 0 ? minBpm : '--'}{' '}
                 <Text style={styles.statUnit}>BPM</Text>
               </Text>
-              <Text style={styles.statSub}>{t('Hôm nay', 'Today')}</Text>
+              <Text style={styles.statSub} numberOfLines={1}>{t('Hôm nay', 'Today')}</Text>
             </View>
 
             {/* Avg */}
@@ -352,13 +352,13 @@ export const HeartRateScreen: React.FC = () => {
                 <View style={[styles.statIconBadge, { backgroundColor: '#FEE2E2' }]}>
                   <MaterialCommunityIcons name="heart-pulse" size={13} color={Colors.heartRate} />
                 </View>
-                <Text style={[styles.statLabel, { color: Colors.heartRate }]}>{t('Trung bình', 'Average')}</Text>
+                <Text style={[styles.statLabel, { color: Colors.heartRate }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{t('Trung bình', 'Average')}</Text>
               </View>
-              <Text style={[styles.statValue, { color: Colors.heartRate }]}>
+              <Text style={[styles.statValue, { color: Colors.heartRate }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {avgBpm > 0 ? avgBpm : '--'}{' '}
                 <Text style={[styles.statUnit, { color: Colors.heartRate }]}>BPM</Text>
               </Text>
-              <Text style={styles.statSub}>{t('Hôm nay', 'Today')}</Text>
+              <Text style={styles.statSub} numberOfLines={1}>{t('Hôm nay', 'Today')}</Text>
             </View>
 
             {/* Max */}
@@ -367,13 +367,13 @@ export const HeartRateScreen: React.FC = () => {
                 <View style={[styles.statIconBadge, { backgroundColor: '#FEF3C7' }]}>
                   <Feather name="arrow-up-right" size={13} color={Colors.warning} />
                 </View>
-                <Text style={styles.statLabel}>{t('Cao nhất', 'Max')}</Text>
+                <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{t('Cao nhất', 'Max')}</Text>
               </View>
-              <Text style={styles.statValue}>
+              <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {maxBpm > 0 ? maxBpm : '--'}{' '}
                 <Text style={styles.statUnit}>BPM</Text>
               </Text>
-              <Text style={styles.statSub}>{t('Hôm nay', 'Today')}</Text>
+              <Text style={styles.statSub} numberOfLines={1}>{t('Hôm nay', 'Today')}</Text>
             </View>
           </View>
 
@@ -423,13 +423,13 @@ export const HeartRateScreen: React.FC = () => {
                 <View style={[styles.statIconBadge, { backgroundColor: '#E0F2FE' }]}>
                   <Feather name="arrow-down-right" size={13} color="#0284C7" />
                 </View>
-                <Text style={styles.statLabel}>{t('Thấp nhất', 'Min')}</Text>
+                <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{t('Thấp nhất', 'Min')}</Text>
               </View>
-              <Text style={styles.statValue}>
+              <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {minSpo2 > 0 ? minSpo2 : '--'}{' '}
                 <Text style={styles.statUnit}>%</Text>
               </Text>
-              <Text style={styles.statSub}>{t('Hôm nay', 'Today')}</Text>
+              <Text style={styles.statSub} numberOfLines={1}>{t('Hôm nay', 'Today')}</Text>
             </View>
 
             {/* Avg SpO2 */}
@@ -438,13 +438,13 @@ export const HeartRateScreen: React.FC = () => {
                 <View style={[styles.statIconBadge, { backgroundColor: Colors.spo2Light }]}>
                   <MaterialCommunityIcons name="water-percent" size={13} color={Colors.spo2} />
                 </View>
-                <Text style={[styles.statLabel, { color: Colors.spo2 }]}>{t('Trung bình', 'Average')}</Text>
+                <Text style={[styles.statLabel, { color: Colors.spo2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{t('Trung bình', 'Average')}</Text>
               </View>
-              <Text style={[styles.statValue, { color: Colors.spo2 }]}>
+              <Text style={[styles.statValue, { color: Colors.spo2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {avgSpo2 > 0 ? avgSpo2 : '--'}{' '}
                 <Text style={[styles.statUnit, { color: Colors.spo2 }]}>%</Text>
               </Text>
-              <Text style={styles.statSub}>{t('Hôm nay', 'Today')}</Text>
+              <Text style={styles.statSub} numberOfLines={1}>{t('Hôm nay', 'Today')}</Text>
             </View>
 
             {/* Max SpO2 */}
@@ -453,13 +453,13 @@ export const HeartRateScreen: React.FC = () => {
                 <View style={[styles.statIconBadge, { backgroundColor: '#D1FAE5' }]}>
                   <Feather name="arrow-up-right" size={13} color={Colors.success} />
                 </View>
-                <Text style={styles.statLabel}>{t('Cao nhất', 'Max')}</Text>
+                <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{t('Cao nhất', 'Max')}</Text>
               </View>
-              <Text style={styles.statValue}>
+              <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {maxSpo2 > 0 ? maxSpo2 : '--'}{' '}
                 <Text style={styles.statUnit}>%</Text>
               </Text>
-              <Text style={styles.statSub}>{t('Hôm nay', 'Today')}</Text>
+              <Text style={styles.statSub} numberOfLines={1}>{t('Hôm nay', 'Today')}</Text>
             </View>
           </View>
 
@@ -575,8 +575,10 @@ const styles = StyleSheet.create({
   },
   statTile: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: Colors.white,
-    padding: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -600,13 +602,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 6,
+    marginRight: 5,
+    flexShrink: 0,
   },
   statLabel: {
     fontSize: 10,
     fontWeight: '700',
     color: Colors.textSecondary,
     textTransform: 'uppercase',
+    flex: 1,
   },
   statValue: {
     fontSize: 17,

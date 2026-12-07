@@ -58,6 +58,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 import { AppSplashScreen } from './src/components/AppSplashScreen';
 import { MFAChallengeModal } from './src/components/MFAChallengeModal';
 import { AutoUpdateModal } from './src/components/AutoUpdateModal';
+import { MockupCaptureButton } from './src/components/MockupCaptureButton';
 
 const RootContent: React.FC = () => {
   const { 
@@ -110,6 +111,7 @@ const SafeAppShell: React.FC<{ isSplashFinished: boolean }> = ({ isSplashFinishe
     >
       <StatusBar style={isSplashFinished ? 'dark' : 'light'} />
       <RootContent />
+      {Platform.OS === 'web' && __DEV__ && isSplashFinished && <MockupCaptureButton />}
     </View>
   );
 };

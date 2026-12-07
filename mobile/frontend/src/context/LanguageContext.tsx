@@ -50,6 +50,7 @@ function computeScaledFontProps(props: any): any {
   return {
     ...props,
     __prowatch_scaled: true,
+    maxFontSizeMultiplier: props.maxFontSizeMultiplier ?? 1.1,
     style: props.style ? [props.style, extraStyle] : extraStyle,
   };
 }

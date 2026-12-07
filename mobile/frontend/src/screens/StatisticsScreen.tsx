@@ -137,17 +137,34 @@ export const StatisticsScreen: React.FC = () => {
     setRefreshing(false);
   }, [loadData]);
 
-  // Lọc dữ liệu theo timeframe (Ngày, Tuần, Tháng)
+  // Lọc dữ liệu theo timeframe (Ngày, Tuần, Tháng / 2 tháng gần đây)
   const filterByTimeframe = <T extends { timestamp: string }>(records: T[]): T[] => {
     if (records.length === 0) return [];
     if (timeframe === 'today') {
-      const todayList = records.filter(r => r.timestamp.includes('hôm nay') || !r.timestamp.includes('/'));
-      return todayList;
+      return records.filter((r) => r.timestamp.includes('hôm nay') || !r.timestamp.includes('/'));
     }
-    if (timeframe === 'week') {
-      return records.slice(0, 14);
-    }
-    return records.slice(0, 30);
+
+    const now = new Date();
+    const maxDays = timeframe === 'week' ? 7 : 62;
+
+    const withinRange = records.filter((r) => {
+      if (r.timestamp.includes('hôm nay') || !r.timestamp.includes('/')) return true;
+      const m = r.timestamp.match(/(\d{1,2})\/(\d{1,2})/);
+      if (!m) return true;
+      const day = parseInt(m[1], 10);
+      const month = parseInt(m[2], 10) - 1;
+      let year = now.getFullYear();
+      const candidate = new Date(year, month, day);
+      if (candidate.getTime() - now.getTime() > 86400000 * 2) {
+        year -= 1;
+      }
+      const recDate = new Date(year, month, day);
+      const diffDays = (now.getTime() - recDate.getTime()) / 86400000;
+      return diffDays >= -1 && diffDays <= maxDays;
+    });
+
+    if (withinRange.length > 0) return withinRange;
+    return timeframe === 'week' ? records.slice(0, 28) : records.slice(0, 240);
   };
 
   const filteredHr = filterByTimeframe(hrHistory);
@@ -206,8 +223,25 @@ export const StatisticsScreen: React.FC = () => {
     const maxSafe = isHr ? 150 : 100;
     const usableW = chartW - 36; // chừa 36px bên phải cho nhãn 150/100 và 50/70
 
-    // Sắp xếp tăng dần theo thời gian (từ cũ tới mới)
-    const sorted = [...readings].reverse();
+    // Sắp xếp tăng dần theo thời gian (từ cũ tới mới) và lấy mẫu mượt tối đa 22 điểm đại diện (giữ nguyên cực trị Min/Max)
+    const fullSorted = [...readings].reverse();
+    let sorted = fullSorted;
+    if (fullSorted.length > 22) {
+      let minIdx = 0;
+      let maxIdx = 0;
+      fullSorted.forEach((item, i) => {
+        if (item.value < fullSorted[minIdx].value) minIdx = i;
+        if (item.value > fullSorted[maxIdx].value) maxIdx = i;
+      });
+      const step = (fullSorted.length - 1) / 19;
+      const picked = new Set<number>([0, fullSorted.length - 1, minIdx, maxIdx]);
+      for (let k = 1; k < 19; k++) {
+        picked.add(Math.round(k * step));
+      }
+      sorted = Array.from(picked)
+        .sort((a, b) => a - b)
+        .map((idx) => fullSorted[idx]);
+    }
 
     const pts = sorted.map((r, index) => {
       let x = 14;
@@ -437,20 +471,20 @@ export const StatisticsScreen: React.FC = () => {
         {/* 3 Thống kê đáy card */}
         <View style={styles.cardStatsRow}>
           <View style={styles.cardStatCol}>
-            <Text style={styles.cardStatLabel}>{t('Thấp nhất', 'Lowest')}</Text>
-            <Text style={styles.cardStatVal}>
+            <Text style={styles.cardStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t('Thấp nhất', 'Lowest')}</Text>
+            <Text style={styles.cardStatVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {minHr > 0 ? minHr : '--'} <Text style={styles.cardStatUnit}>BPM</Text>
             </Text>
           </View>
           <View style={styles.cardStatCol}>
-            <Text style={styles.cardStatLabel}>{t('Cao nhất', 'Highest')}</Text>
-            <Text style={styles.cardStatVal}>
+            <Text style={styles.cardStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t('Cao nhất', 'Highest')}</Text>
+            <Text style={styles.cardStatVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {maxHr > 0 ? maxHr : '--'} <Text style={styles.cardStatUnit}>BPM</Text>
             </Text>
           </View>
           <View style={styles.cardStatCol}>
-            <Text style={styles.cardStatLabel}>{t('Số lần đo', 'Measurements')}</Text>
-            <Text style={styles.cardStatVal}>{filteredHr.length}</Text>
+            <Text style={styles.cardStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t('Số lần đo', 'Measurements')}</Text>
+            <Text style={styles.cardStatVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{filteredHr.length}</Text>
           </View>
         </View>
       </View>
@@ -560,20 +594,20 @@ export const StatisticsScreen: React.FC = () => {
         {/* 3 Thống kê đáy card */}
         <View style={styles.cardStatsRow}>
           <View style={styles.cardStatCol}>
-            <Text style={styles.cardStatLabel}>{t('Thấp nhất', 'Lowest')}</Text>
-            <Text style={styles.cardStatVal}>
+            <Text style={styles.cardStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t('Thấp nhất', 'Lowest')}</Text>
+            <Text style={styles.cardStatVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {minSpo2 > 0 ? minSpo2 : '--'} <Text style={styles.cardStatUnit}>%</Text>
             </Text>
           </View>
           <View style={styles.cardStatCol}>
-            <Text style={styles.cardStatLabel}>{t('Cao nhất', 'Highest')}</Text>
-            <Text style={styles.cardStatVal}>
+            <Text style={styles.cardStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t('Cao nhất', 'Highest')}</Text>
+            <Text style={styles.cardStatVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {maxSpo2 > 0 ? maxSpo2 : '--'} <Text style={styles.cardStatUnit}>%</Text>
             </Text>
           </View>
           <View style={styles.cardStatCol}>
-            <Text style={styles.cardStatLabel}>{t('Số lần đo', 'Measurements')}</Text>
-            <Text style={styles.cardStatVal}>{filteredSpo2.length}</Text>
+            <Text style={styles.cardStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t('Số lần đo', 'Measurements')}</Text>
+            <Text style={styles.cardStatVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{filteredSpo2.length}</Text>
           </View>
         </View>
       </View>
@@ -609,7 +643,12 @@ export const StatisticsScreen: React.FC = () => {
             onPress={() => handleHistoryTabChange('hr', 0)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.historyTabPillText, historyTab === 'hr' && styles.historyTabPillTextActive]}>
+            <Text
+              style={[styles.historyTabPillText, historyTab === 'hr' && styles.historyTabPillTextActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
+            >
               {t('Nhịp tim', 'Heart Rate')} ({hrHistory.length})
             </Text>
           </TouchableOpacity>
@@ -618,7 +657,12 @@ export const StatisticsScreen: React.FC = () => {
             onPress={() => handleHistoryTabChange('spo2', 1)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.historyTabPillText, historyTab === 'spo2' && styles.historyTabPillTextActive]}>
+            <Text
+              style={[styles.historyTabPillText, historyTab === 'spo2' && styles.historyTabPillTextActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
+            >
               {t('Oxy máu', 'SpO₂')} ({spo2History.length})
             </Text>
           </TouchableOpacity>
@@ -667,7 +711,7 @@ export const StatisticsScreen: React.FC = () => {
                     <View style={[styles.logIconBox, { backgroundColor: '#FEE2E2' }]}>
                       <MaterialCommunityIcons name="heart" size={16} color={Colors.heartRate} />
                     </View>
-                    <View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.historyMainVal}>{item.bpm} BPM</Text>
                       <Text style={styles.historyTimeVal}>{item.timestamp}</Text>
                     </View>
@@ -713,7 +757,7 @@ export const StatisticsScreen: React.FC = () => {
                     <View style={[styles.logIconBox, { backgroundColor: '#EFF6FF' }]}>
                       <MaterialCommunityIcons name="water-percent" size={16} color="#2563EB" />
                     </View>
-                    <View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.historyMainVal}>{item.percentage}%</Text>
                       <Text style={styles.historyTimeVal}>{item.timestamp}</Text>
                     </View>
@@ -957,6 +1001,8 @@ const styles = StyleSheet.create({
   },
   cardStatCol: {
     flex: 1,
+    minWidth: 0,
+    paddingRight: 4,
   },
   cardStatLabel: {
     fontSize: 11,
@@ -980,6 +1026,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 6,
     marginBottom: 10,
   },
@@ -987,6 +1035,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
+    flexShrink: 1,
   },
   historyTabPills: {
     flexDirection: 'row',
@@ -1004,7 +1053,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   historyTabPill: {
-    paddingHorizontal: 11,
+    minWidth: 106,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     alignItems: 'center',
@@ -1083,6 +1133,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   logIconBox: {
     width: 34,
@@ -1090,6 +1143,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   historyMainVal: {
     fontSize: 14,
@@ -1105,6 +1159,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 3.5,
     borderRadius: 12,
+    flexShrink: 0,
   },
   statusPillText: {
     fontSize: 11,

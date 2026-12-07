@@ -294,10 +294,10 @@ const FontScaleSlider: React.FC<FontScaleSliderProps> = ({ scale, onChange, t })
   const percent = Math.max(0, Math.min(100, (val / (FONT_SCALES.length - 1)) * 100));
 
   const stepLabels = [
-    { key: 'small' as FontSizeScale, label: t('Nhỏ (90%)', 'Small (90%)') },
-    { key: 'normal' as FontSizeScale, label: t('Mặc định (100%)', 'Default (100%)') },
-    { key: 'large' as FontSizeScale, label: t('Lớn (110%)', 'Large (110%)') },
-    { key: 'xlarge' as FontSizeScale, label: t('Rất lớn (120%)', 'X-Large (120%)') },
+    { key: 'small' as FontSizeScale, name: t('Nhỏ', 'Small'), pct: '90%' },
+    { key: 'normal' as FontSizeScale, name: t('Mặc định', 'Default'), pct: '100%' },
+    { key: 'large' as FontSizeScale, name: t('Lớn', 'Large'), pct: '110%' },
+    { key: 'xlarge' as FontSizeScale, name: t('Rất lớn', 'X-Large'), pct: '120%' },
   ];
 
   return (
@@ -377,8 +377,8 @@ const FontScaleSlider: React.FC<FontScaleSliderProps> = ({ scale, onChange, t })
         </TouchableOpacity>
       </View>
 
-      {/* Quick Step Pills for instant 1-tap selection */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, paddingHorizontal: 4 }}>
+      {/* Quick Step Pills: 4 cột chia đều cân đối, không bao giờ tràn viền card */}
+      <View style={sliderStyles.stepPillsRow}>
         {stepLabels.map((item, idx) => {
           const isSelected = previewScale === item.key;
           return (
@@ -386,24 +386,31 @@ const FontScaleSlider: React.FC<FontScaleSliderProps> = ({ scale, onChange, t })
               key={item.key}
               onPress={() => selectStepIndex(idx)}
               activeOpacity={0.75}
-              style={{
-                paddingHorizontal: 8,
-                paddingVertical: 4,
-                borderRadius: 8,
-                backgroundColor: isSelected ? '#EFF6FF' : 'transparent',
-                borderWidth: 1,
-                borderColor: isSelected ? '#BFDBFE' : 'transparent',
-              }}
+              style={[
+                sliderStyles.stepPill,
+                isSelected && sliderStyles.stepPillActive,
+              ]}
             >
               <Text
                 allowFontScaling={false}
-                style={{
-                  fontSize: 11,
-                  fontWeight: isSelected ? '700' : '500',
-                  color: isSelected ? '#2563EB' : '#64748B',
-                }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                style={[
+                  sliderStyles.stepPillName,
+                  isSelected && sliderStyles.stepPillNameActive,
+                ]}
               >
-                {item.label}
+                {item.name}
+              </Text>
+              <Text
+                allowFontScaling={false}
+                style={[
+                  sliderStyles.stepPillPct,
+                  isSelected && sliderStyles.stepPillPctActive,
+                ]}
+              >
+                {item.pct}
               </Text>
             </TouchableOpacity>
           );
@@ -1563,15 +1570,15 @@ export const SettingsScreen: React.FC<{ route?: any; navigation?: any }> = ({ ro
             />
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>{user?.name || t('Người dùng', 'User')}</Text>
-            <Text style={styles.profileEmail}>{user?.email || 'user@prowatch.com'}</Text>
+            <Text style={styles.profileName} numberOfLines={1}>{user?.name || t('Người dùng', 'User')}</Text>
+            <Text style={styles.profileEmail} numberOfLines={1} ellipsizeMode="middle">{user?.email || 'user@prowatch.com'}</Text>
             <TouchableOpacity
               onPress={() => setIsAvatarModalVisible(true)}
               activeOpacity={0.7}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
             >
               <MaterialCommunityIcons name="camera-outline" size={13} color={Colors.primary} />
-              <Text style={{ fontSize: 11.5, fontWeight: '700', color: Colors.primary }}>
+              <Text style={{ fontSize: 11.5, fontWeight: '700', color: Colors.primary, flexShrink: 1 }} numberOfLines={1}>
                 {t('Đổi ảnh đại diện', 'Change Avatar')}
               </Text>
             </TouchableOpacity>
@@ -2278,7 +2285,7 @@ export const SettingsScreen: React.FC<{ route?: any; navigation?: any }> = ({ ro
                 <View style={styles.modalHeaderIconBadge}>
                   <MaterialCommunityIcons name="bluetooth-audio" size={20} color={Colors.primary} />
                 </View>
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.modalTitle}>Dò tìm thiết bị Bluetooth (BLE)</Text>
                   <Text style={styles.modalSub}>Chọn đồng hồ của bạn trong danh sách để kết nối</Text>
                 </View>
@@ -3865,6 +3872,8 @@ const styles = StyleSheet.create({
   },
   profileInfo: {
     flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   profileName: {
     fontSize: 15,
@@ -3904,6 +3913,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 14,
     gap: 4,
+    flexShrink: 0,
   },
   profileEditText: {
     fontSize: 12,
@@ -4002,7 +4012,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: Colors.borderLight,
-    paddingLeft: 48,
+    paddingLeft: 12,
   },
   hydrationHeaderRow: {
     flexDirection: 'row',
@@ -4014,6 +4024,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#B45309',
+    flex: 1,
   },
   hydrationIntervalRow: {
     flexDirection: 'row',
@@ -4115,6 +4126,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '500',
     color: '#1F2937',
+    flex: 1,
+    marginRight: 8,
   },
   listMenuDivider: {
     height: 1,
@@ -4427,6 +4440,7 @@ const styles = StyleSheet.create({
   deviceItemMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 5,
     marginTop: 3,
   },
@@ -4639,6 +4653,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
+    paddingHorizontal: 4,
     backgroundColor: Colors.cardMuted,
     borderRadius: 10,
     borderWidth: 1,
@@ -4649,6 +4664,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: Colors.textPrimary,
+    textAlign: 'center',
   },
   btnDisabled: {
     opacity: 0.45,
@@ -4939,6 +4955,7 @@ const sliderStyles = StyleSheet.create({
   trackTouchArea: {
     flex: 1,
     height: 36,
+    marginHorizontal: 4,
     justifyContent: 'center',
     position: 'relative',
     cursor: 'pointer' as any,
@@ -4998,6 +5015,48 @@ const sliderStyles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: '#2563EB',
+  },
+  stepPillsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 8,
+  },
+  stepPill: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepPillActive: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#93C5FD',
+  },
+  stepPillName: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+    textAlign: 'center',
+  },
+  stepPillNameActive: {
+    fontWeight: '800',
+    color: '#2563EB',
+  },
+  stepPillPct: {
+    fontSize: 10,
+    fontWeight: '500',
+    color: '#94A3B8',
+    marginTop: 1,
+    textAlign: 'center',
+  },
+  stepPillPctActive: {
+    fontWeight: '700',
+    color: '#2563EB',
   },
 });
 
@@ -5289,21 +5348,26 @@ const biStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+    marginRight: 8,
   },
   legendDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
+    flexShrink: 0,
   },
   legendText: {
     fontSize: 13,
     color: '#6B7280',
     fontWeight: '500',
+    flex: 1,
   },
   legendRange: {
     fontSize: 13,
     color: '#9CA3AF',
     fontWeight: '500',
+    flexShrink: 0,
   },
   legendTextActive: {
     fontWeight: '700',

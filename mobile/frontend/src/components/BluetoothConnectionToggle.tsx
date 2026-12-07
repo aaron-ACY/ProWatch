@@ -90,7 +90,7 @@ export const BluetoothConnectionToggle: React.FC<BluetoothConnectionToggleProps>
             )}
           </View>
           {!isConnected && (
-            <Text style={styles.subText} numberOfLines={1}>
+            <Text style={styles.subText} numberOfLines={2}>
               Gạt công tắc để dò tìm & ghép đôi đồng hồ
             </Text>
           )}
@@ -223,6 +223,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    rowGap: 6,
+    columnGap: 8,
     backgroundColor: Colors.cardMuted,
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -232,6 +235,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 1,
   },
   metaDivider: {
     width: 1,

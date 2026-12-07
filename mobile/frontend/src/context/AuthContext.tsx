@@ -79,7 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const userGender = profile?.gender || sbUser.user_metadata?.gender;
     const userHeight = profile?.height || sbUser.user_metadata?.height;
     const userWeight = profile?.weight || sbUser.user_metadata?.weight;
-    const userAge = profile?.age ?? sbUser.user_metadata?.age ?? computeAgeFromDob(dob);
+    const userAge = computeAgeFromDob(dob) ?? sbUser.user_metadata?.age;
     const userNotes = profile?.notes ?? sbUser.user_metadata?.notes;
     const isComplete = Boolean(dob && userGender && (userHeight || sbUser.user_metadata?.isProfileComplete));
 
@@ -334,7 +334,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               {
                 id: data.user.id,
                 full_name: trimmedName,
-                email: trimmedEmail,
                 updated_at: new Date().toISOString(),
               },
             ],
@@ -403,21 +402,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         data: metaUpdate,
       });
 
-      // 2. Cập nhật bảng profiles trên Supabase
+      // 2. Cập nhật bảng profiles trên Supabase (email lưu ở auth.users, age & bmi tự tính/generated)
       try {
         await supabase.from('profiles').upsert([
           {
             id: user.id,
             full_name: user.name,
-            email: user.email,
             avatar_url: finalAvatar || null,
             gender: data.gender,
             date_of_birth: data.dateOfBirth,
             height: data.height,
             weight: data.weight,
-            age: finalAge,
             notes: data.notes,
-            bmi: computedBmi,
             updated_at: new Date().toISOString(),
           }
         ], { onConflict: 'id' });
@@ -506,7 +502,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             {
               id: user.id,
               full_name: user.name,
-              email: user.email,
               avatar_url: cleanUri || null,
               updated_at: new Date().toISOString(),
             },

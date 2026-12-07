@@ -22,7 +22,6 @@ export interface WatchStatus {
   connected: boolean;
   deviceName: string;
   battery: number;
-  isCharging: boolean;
   lastSync: string;
   firmwareVersion: string;
   model: string;

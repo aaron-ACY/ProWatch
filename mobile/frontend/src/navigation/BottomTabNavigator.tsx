@@ -112,23 +112,26 @@ const TabIcon: React.FC<TabIconProps> = ({
 
 export const BottomTabNavigator: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { t } = useLanguage();
+  const { t, fontScaleMultiplier } = useLanguage();
+  const extraTabHeight = fontScaleMultiplier > 1 ? Math.round((fontScaleMultiplier - 1) * 35) : 0;
+  const scaledTabFontSize = Math.min(12.2, Math.round(11 * fontScaleMultiplier * 10) / 10);
 
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
+        tabBarAllowFontScaling: false,
         tabBarActiveTintColor: Colors.primary,
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarButton: (props) => <CustomTabBarButton {...props} />,
         tabBarStyle: [
           styles.tabBar,
           {
-            height: 60 + (insets.bottom > 0 ? insets.bottom : 8),
+            height: 60 + extraTabHeight + (insets.bottom > 0 ? insets.bottom : 8),
             paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
           }
         ],
-        tabBarLabelStyle: styles.tabBarLabel,
+        tabBarLabelStyle: [styles.tabBarLabel, { fontSize: scaledTabFontSize }],
         tabBarItemStyle: styles.tabBarItem,
       }}
     >

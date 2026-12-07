@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,10 @@ import {
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
-  Alert
+  Alert,
+  Animated,
+  Easing,
+  Platform,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, G, Path, Line } from 'react-native-svg';
@@ -18,17 +21,76 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { UserAvatar, AvatarPickerModal } from '../components/UserAvatar';
 
 export const DashboardScreen: React.FC = () => {
   const navigation = useNavigation<BottomTabNavigationProp<RootTabParamList>>();
   const { t } = useLanguage();
-  const { user, updateAvatar } = useAuth();
+  const { user } = useAuth();
   const [healthSummary, setHealthSummary] = useState<HealthSummary>(watchService.getHealthSummary());
   const [watchStatus, setWatchStatus] = useState<WatchStatus>(watchService.getWatchStatus());
   const [refreshing, setRefreshing] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [isAvatarModalVisible, setIsAvatarModalVisible] = useState(false);
+  const waveAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const useNative = Platform.OS !== 'web';
+    const waveLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(waveAnim, {
+          toValue: 1,
+          duration: 150,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: useNative,
+        }),
+        Animated.timing(waveAnim, {
+          toValue: -0.7,
+          duration: 150,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: useNative,
+        }),
+        Animated.timing(waveAnim, {
+          toValue: 1,
+          duration: 150,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: useNative,
+        }),
+        Animated.timing(waveAnim, {
+          toValue: -0.5,
+          duration: 140,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: useNative,
+        }),
+        Animated.timing(waveAnim, {
+          toValue: 0.6,
+          duration: 130,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: useNative,
+        }),
+        Animated.timing(waveAnim, {
+          toValue: 0,
+          duration: 150,
+          easing: Easing.out(Easing.sin),
+          useNativeDriver: useNative,
+        }),
+        Animated.delay(1600),
+      ])
+    );
+
+    waveLoop.start();
+    return () => {
+      waveLoop.stop();
+    };
+  }, [waveAnim]);
+
+  const waveRotate = waveAnim.interpolate({
+    inputRange: [-1, 0, 1],
+    outputRange: ['-16deg', '0deg', '20deg'],
+  });
+
+  const waveScale = waveAnim.interpolate({
+    inputRange: [-1, 0, 1],
+    outputRange: [1.08, 1, 1.12],
+  });
 
   // Cập nhật trạng thái và đồng bộ dữ liệu Supabase mỗi khi quay lại màn hình chính
   useFocusEffect(
@@ -170,10 +232,29 @@ export const DashboardScreen: React.FC = () => {
         <View style={styles.headerRow}>
           <View style={styles.headerLeftGroup}>
             <Text style={styles.headerGreeting}>{t('Tổng quan hôm nay', 'Today Overview')}</Text>
-            {user?.name && (
-              <Text style={styles.headerSubGreeting} numberOfLines={1}>
-                {t(`Xin chào, ${user.name}`, `Hello, ${user.name}`)}
-              </Text>
+            {Boolean(user?.name) && (
+              <View style={styles.subGreetingRow}>
+                <Text style={styles.headerSubGreeting} numberOfLines={1}>
+                  {t(`Xin chào, ${user!.name}`, `Hello, ${user!.name}`)}
+                </Text>
+                <Animated.View
+                  style={[
+                    styles.waveIconWrapper,
+                    {
+                      transform: [
+                        { translateX: -3.5 },
+                        { translateY: 3.5 },
+                        { rotate: waveRotate },
+                        { scale: waveScale },
+                        { translateX: 3.5 },
+                        { translateY: -3.5 },
+                      ],
+                    },
+                  ]}
+                >
+                  <MaterialCommunityIcons name="hand-wave" size={16} color="#F59E0B" />
+                </Animated.View>
+              </View>
             )}
           </View>
 
@@ -199,14 +280,6 @@ export const DashboardScreen: React.FC = () => {
               <MaterialCommunityIcons name="bell-outline" size={22} color="#0F172A" />
               {(hasHrData || hasSpo2Data) && <View style={styles.notificationBadge} />}
             </TouchableOpacity>
-
-            <UserAvatar
-              avatar={user?.avatar}
-              name={user?.name}
-              size={42}
-              showEditBadge
-              onPress={() => setIsAvatarModalVisible(true)}
-            />
           </View>
         </View>
 
@@ -281,8 +354,13 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.activityStatRow}>
               <View style={[styles.statDotSquare, { backgroundColor: '#F59E0B' }]} />
               <View style={styles.statInfo}>
-                <Text style={styles.statLabel}>{t('Bước chân', 'Steps')}</Text>
-                <Text style={styles.statValue}>
+                <Text style={styles.statLabel} numberOfLines={1}>{t('Bước chân', 'Steps')}</Text>
+                <Text
+                  style={styles.statValue}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                >
                   {currentSteps.toLocaleString()} <Text style={styles.statGoal}>/ {stepsGoal.toLocaleString()}</Text>
                 </Text>
               </View>
@@ -295,8 +373,13 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.activityStatRow}>
               <View style={[styles.statDotSquare, { backgroundColor: Colors.heartRate }]} />
               <View style={styles.statInfo}>
-                <Text style={styles.statLabel}>{t('Tiêu hao', 'Calories')}</Text>
-                <Text style={styles.statValue}>
+                <Text style={styles.statLabel} numberOfLines={1}>{t('Tiêu hao', 'Calories')}</Text>
+                <Text
+                  style={styles.statValue}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                >
                   {currentCalo} <Text style={styles.statGoal}>/ {caloGoal} kcal</Text>
                 </Text>
               </View>
@@ -474,7 +557,12 @@ export const DashboardScreen: React.FC = () => {
             </View>
 
             {/* Tiêu đề trạng thái: Tốt / Chú ý / Nguy cơ */}
-            <Text style={[styles.statusMainTitle, { color: healthStatus.titleColor }]}>
+            <Text
+              style={[styles.statusMainTitle, { color: healthStatus.titleColor }]}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.65}
+            >
               {healthStatus.statusText}
             </Text>
 
@@ -508,7 +596,7 @@ export const DashboardScreen: React.FC = () => {
                 <MaterialCommunityIcons name="sync" size={20} color={Colors.primary} />
               )}
             </View>
-            <Text style={styles.quickBtnLabel}>
+            <Text style={styles.quickBtnLabel} numberOfLines={2}>
               {isSyncing ? t('Đang đồng bộ', 'Syncing...') : t('Đồng bộ Cloud', 'Cloud Sync')}
             </Text>
           </TouchableOpacity>
@@ -528,15 +616,6 @@ export const DashboardScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-
-      {/* Modal Đổi Ảnh Đại Diện */}
-      <AvatarPickerModal
-        visible={isAvatarModalVisible}
-        currentAvatar={user?.avatar}
-        userName={user?.name}
-        onClose={() => setIsAvatarModalVisible(false)}
-        onSaveAvatar={updateAvatar}
-      />
     </View>
   );
 };
@@ -572,11 +651,21 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#0F172A',
   },
+  subGreetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
   headerSubGreeting: {
     fontSize: 13,
     fontWeight: '600',
     color: '#64748B',
-    marginTop: 2,
+    flexShrink: 1,
+  },
+  waveIconWrapper: {
+    marginLeft: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerRightActions: {
     flexDirection: 'row',
@@ -617,12 +706,12 @@ const styles = StyleSheet.create({
   activityCard: {
     backgroundColor: Colors.white,
     borderRadius: 20,
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 12,
     marginBottom: 6,
   },
   chartWrapper: {
@@ -631,6 +720,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   chartCenterIcon: {
     position: 'absolute',
@@ -639,7 +729,8 @@ const styles = StyleSheet.create({
   },
   activityDetails: {
     flex: 1,
-    gap: 16,
+    minWidth: 0,
+    gap: 14,
   },
   activityStatRow: {
     flexDirection: 'row',
@@ -650,9 +741,11 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 3,
+    flexShrink: 0,
   },
   statInfo: {
     flex: 1,
+    minWidth: 0,
   },
   statLabel: {
     fontSize: 12,
@@ -673,6 +766,7 @@ const styles = StyleSheet.create({
   percentTextBold: {
     fontSize: 13,
     fontWeight: '900',
+    flexShrink: 0,
   },
 
   // ================= COMPONENT 2: CHỈ SỐ SỨC KHỎE =================
@@ -687,11 +781,12 @@ const styles = StyleSheet.create({
   },
   healthLeftCol: {
     flex: 1.15,
+    minWidth: 0,
     justifyContent: 'space-around',
     paddingVertical: 4,
   },
   vitalsRow: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 12,
   },
   vitalsHeader: {
@@ -706,11 +801,13 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   vitalsTitle: {
     fontSize: 12,
     fontWeight: '700',
     color: '#475569',
+    flex: 1,
   },
   vitalsValRow: {
     flexDirection: 'row',

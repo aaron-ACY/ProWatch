@@ -10,22 +10,12 @@ export interface HealthRecordPayload {
   steps?: number | null;
   calories?: number | null;
   activity?: string;
+  bootId?: number | null;
   offlineSeq?: number | null;
   recordedAt?: string;
 }
 
-export interface ActivityRecordPayload {
-  userId?: string | null;
-  deviceId?: string;
-  activity?: string;
-  steps?: number | null;
-  calories?: number | null;
-  accelX?: number | null;
-  accelY?: number | null;
-  accelZ?: number | null;
-  offlineSeq?: number | null;
-  recordedAt?: string;
-}
+const devicePkCache: Record<string, number> = {};
 
 function cleanUserId(uid?: string | null): string | null {
   if (!uid || uid === 'guest_user') return null;
@@ -57,14 +47,10 @@ export const supabaseService = {
   async syncDeviceStatus(device: {
     deviceId?: string;
     deviceName?: string;
-    macAddress?: string;
     userId?: string | null;
     model?: string;
     firmwareVersion?: string;
     batteryLevel?: number;
-    isCharging?: boolean;
-    connectionMode?: string;
-    ipAddress?: string;
     isOnline?: boolean;
   }) {
     try {
@@ -80,24 +66,13 @@ export const supabaseService = {
 
       const devId = device.deviceId || 'XIAO-ESP32S3-PROWATCH-01';
       const nowIso = new Date().toISOString();
-      const validMac =
-        device.macAddress &&
-        device.macAddress !== 'Chưa kết nối' &&
-        device.macAddress !== 'Đã kết nối'
-          ? device.macAddress
-          : 'DC:54:75:E3:S3:01';
 
       const payload: Record<string, any> = {
         device_id: devId,
         device_name: device.deviceName || 'ProWatch-S3 (XIAO ESP32-S3)',
-        mac_address: validMac,
         model: device.model || 'Seeed XIAO ESP32-S3',
-        firmware_version: 'v1.5.1',
-        battery_level: 100,
-        is_charging: device.isCharging ?? false,
-        connection_mode: device.connectionMode || 'BLE',
-        ip_address: device.ipAddress || 'BLE-GATT-DIRECT',
-        is_online: device.isOnline ?? true,
+        firmware_version: device.firmwareVersion || 'v1.5.1',
+        battery_level: device.batteryLevel ?? 100,
         last_heartbeat: nowIso,
         updated_at: nowIso,
       };
@@ -110,11 +85,15 @@ export const supabaseService = {
       const { data, error } = await supabase
         .from('devices')
         .upsert(payload, { onConflict: 'device_id' })
-        .select('device_id, battery_level, is_online, updated_at');
+        .select('id, device_id, battery_level, last_heartbeat, updated_at');
 
       if (error) {
         console.warn('[SUPABASE SYNC] Lỗi cập nhật bảng devices:', error.message);
         return { success: false, error };
+      }
+
+      if (Array.isArray(data) && data[0]?.id) {
+        devicePkCache[devId] = Number(data[0].id);
       }
 
       console.log('✅ [SUPABASE SYNC] Cập nhật bảng devices thành công:', devId);
@@ -125,9 +104,28 @@ export const supabaseService = {
     }
   },
 
+  async resolveDevicePk(deviceId: string, userId?: string | null): Promise<number | null> {
+    if (devicePkCache[deviceId]) return devicePkCache[deviceId];
+    try {
+      const { data } = await supabase
+        .from('devices')
+        .select('id')
+        .eq('device_id', deviceId)
+        .maybeSingle();
+      if (data?.id) {
+        devicePkCache[deviceId] = Number(data.id);
+        return devicePkCache[deviceId];
+      }
+      const res = await this.syncDeviceStatus({ deviceId, userId });
+      if (res.success && Array.isArray(res.data) && res.data[0]?.id) {
+        return Number(res.data[0].id);
+      }
+    } catch {}
+    return null;
+  },
+
   /**
    * Lưu bản ghi sức khỏe hợp nhất vào bảng health_records (nhịp tim, SpO2)
-   * và tự động chuyển tiếp hoạt động, số bước, calo sang bảng activities nếu có.
    */
   async syncHealthRecord(record: HealthRecordPayload) {
     try {
@@ -141,6 +139,11 @@ export const supabaseService = {
         } catch {}
       }
       const devId = record.deviceId || 'XIAO-ESP32S3-PROWATCH-01';
+      const devicePk = await this.resolveDevicePk(devId, cleanUid);
+      if (!devicePk) {
+        return { success: false, error: new Error(`Không tìm thấy device_pk cho ${devId}`) };
+      }
+
       const timeStr = record.recordedAt || new Date().toISOString();
       const seqNum =
         record.offlineSeq && record.offlineSeq > 0
@@ -149,8 +152,9 @@ export const supabaseService = {
 
       const insertPayload: Record<string, any> = {
         user_id: cleanUid,
-        device_id: devId,
+        device_pk: devicePk,
         recorded_at: timeStr,
+        boot_id: record.bootId ?? 0,
         offline_seq: seqNum,
       };
 
@@ -179,23 +183,6 @@ export const supabaseService = {
         }
       }
 
-      // Chuyển tiếp hoạt động, bước chân và calo sang bảng activities nếu có dữ liệu
-      if (
-        (record.steps !== undefined && record.steps !== null && record.steps > 0) ||
-        (record.calories !== undefined && record.calories !== null && record.calories > 0) ||
-        (record.activity && record.activity !== 'Tự động đo' && record.activity !== 'Chưa có dữ liệu')
-      ) {
-        await this.syncActivityRecord({
-          userId: cleanUid,
-          deviceId: devId,
-          activity: record.activity || 'Đứng yên',
-          steps: record.steps,
-          calories: record.calories,
-          offlineSeq: seqNum,
-          recordedAt: timeStr,
-        });
-      }
-
       return healthRes;
     } catch (err: any) {
       console.warn('[SUPABASE SYNC] Ngoại lệ khi lưu health_records:', err);
@@ -204,61 +191,7 @@ export const supabaseService = {
   },
 
   /**
-   * Lưu bản ghi hoạt động và cảm biến gia tốc MPU6050 vào bảng activities
-   */
-  async syncActivityRecord(record: ActivityRecordPayload) {
-    try {
-      let cleanUid = cleanUserId(record.userId);
-      if (!cleanUid) {
-        try {
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session?.user?.id) cleanUid = session.user.id;
-        } catch {}
-      }
-      const devId = record.deviceId || 'XIAO-ESP32S3-PROWATCH-01';
-      const timeStr = record.recordedAt || new Date().toISOString();
-      const seqNum =
-        record.offlineSeq && record.offlineSeq > 0
-          ? record.offlineSeq
-          : Math.floor(new Date(timeStr).getTime() / 1000);
-
-      const insertPayload: Record<string, any> = {
-        user_id: cleanUid,
-        device_id: devId,
-        recorded_at: timeStr,
-        activity: record.activity || 'Đứng yên',
-        offline_seq: seqNum,
-      };
-
-      if (record.steps !== undefined && record.steps !== null) insertPayload.steps = record.steps;
-      if (record.calories !== undefined && record.calories !== null) insertPayload.calories = record.calories;
-      if (record.accelX !== undefined && record.accelX !== null) insertPayload.accel_x = record.accelX;
-      if (record.accelY !== undefined && record.accelY !== null) insertPayload.accel_y = record.accelY;
-      if (record.accelZ !== undefined && record.accelZ !== null) insertPayload.accel_z = record.accelZ;
-
-      const { data, error } = await supabase
-        .from('activities')
-        .insert([insertPayload]);
-
-      if (error) {
-        if (error.code === '23505') {
-          console.log(`⏩ [SUPABASE SYNC] Bỏ qua Seq #${record.offlineSeq} hoạt động vì đã tồn tại.`);
-          return { success: true, deduplicated: true };
-        }
-        console.warn('[SUPABASE SYNC] Lỗi lưu activities:', error.message);
-        return { success: false, error };
-      }
-
-      console.log(`🏃 [SUPABASE SYNC] Đã lưu bản ghi hoạt động (${record.activity || 'Hoạt động'}, steps: ${record.steps || 0}) lên bảng activities!`);
-      return { success: true, data };
-    } catch (err: any) {
-      console.warn('[SUPABASE SYNC] Ngoại lệ khi lưu activities:', err);
-      return { success: false, error: err };
-    }
-  },
-
-  /**
-   * Đồng bộ toàn diện một lần đo (Heart Rate, SpO2, Bước chân, Calo) lên Supabase
+   * Đồng bộ toàn diện một lần đo (Heart Rate, SpO2) lên Supabase
    */
   async syncMeasurement(data: {
     bpm?: number;
@@ -348,37 +281,6 @@ export const supabaseService = {
 
       const { data, error } = await supabase
         .from('health_records')
-        .select('*')
-        .eq('user_id', uid)
-        .order('recorded_at', { ascending: false })
-        .limit(limit);
-
-      return { success: !error, data: data || [], error };
-    } catch (err: any) {
-      return { success: false, data: [], error: err };
-    }
-  },
-
-  /**
-   * Lấy lịch sử vận động & cảm biến MPU6050 từ bảng activities theo đúng tài khoản người dùng
-   */
-  async getActivityHistory(limit = 20, userId?: string | null) {
-    try {
-      let uid = cleanUserId(userId);
-      if (!uid) {
-        try {
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session?.user?.id) uid = session.user.id;
-        } catch {}
-      }
-
-      // BẢO VỆ DỮ LIỆU NGHIÊM NGẶT: Chỉ lấy dữ liệu vận động của chính tài khoản đang đăng nhập
-      if (!uid) {
-        return { success: true, data: [], error: null };
-      }
-
-      const { data, error } = await supabase
-        .from('activities')
         .select('*')
         .eq('user_id', uid)
         .order('recorded_at', { ascending: false })

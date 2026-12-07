@@ -8,7 +8,6 @@ import {
   Modal,
 } from 'react-native';
 import { MaterialCommunityIcons, Feather, Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Shadows } from '../theme/colors';
 import { watchService } from '../services/watchService';
 import { HealthSummary, WatchStatus } from '../types';
@@ -62,34 +61,14 @@ export const SportScreen: React.FC = () => {
   const [burnedCalories, setBurnedCalories] = useState(0);
   const [isFinishModalVisible, setIsFinishModalVisible] = useState(false);
 
-  // Workout history list (riêng biệt theo từng tài khoản người dùng, tài khoản mới bắt đầu trống)
+  // Workout history list (chỉ lưu tạm thời trên RAM, thoát app hoặc đổi tài khoản sẽ reset về trống)
   const [workoutHistory, setWorkoutHistory] = useState<WorkoutSession[]>([]);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Tải lịch sử buổi tập đã lưu của riêng user hiện tại
+  // Reset lịch sử buổi tập tạm thời khi đổi tài khoản hoặc đăng xuất
   useEffect(() => {
-    if (!user?.id) {
-      setWorkoutHistory([]);
-      return;
-    }
-    let isMounted = true;
-    AsyncStorage.getItem(`@prowatch_workout_history_${user.id}`)
-      .then((raw) => {
-        if (!isMounted) return;
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          setWorkoutHistory(Array.isArray(parsed) ? parsed : []);
-        } else {
-          setWorkoutHistory([]);
-        }
-      })
-      .catch(() => {
-        if (isMounted) setWorkoutHistory([]);
-      });
-    return () => {
-      isMounted = false;
-    };
+    setWorkoutHistory([]);
   }, [user?.id]);
 
   // Focus effect to keep data fresh & synced with Supabase Cloud
@@ -201,21 +180,10 @@ export const SportScreen: React.FC = () => {
       calories: sessionCalories,
       avgBpm: currentLiveBpm || 0,
     };
-    setWorkoutHistory(prev => {
-      const updated = [newSession, ...prev];
-      if (user?.id) {
-        AsyncStorage.setItem(`@prowatch_workout_history_${user.id}`, JSON.stringify(updated.slice(0, 30))).catch(() => {});
-      }
-      return updated;
-    });
+    setWorkoutHistory(prev => [newSession, ...prev].slice(0, 30));
 
-    // Đồng bộ hoạt động và calo của buổi tập lên Supabase Cloud & Backend
-    watchService.syncMeasurementToBackend({
-      bpm: currentLiveBpm > 0 ? currentLiveBpm : undefined,
-      calories: (healthSummary.calories || 0) + sessionCalories,
-      steps: healthSummary.steps || 0,
-      activity: selectedSport.name,
-    }).catch(() => {});
+    // Cập nhật calo và hoạt động của buổi tập cục bộ trên thiết bị (không lưu xuống database)
+    watchService.recordLocalWorkout(sessionCalories, selectedSport.name);
 
     setIsWorkingOut(false);
     setIsPaused(false);
@@ -273,17 +241,17 @@ export const SportScreen: React.FC = () => {
 
             <View style={styles.summaryStatsBox}>
               <View style={styles.summaryStatItem}>
-                <Text style={styles.summaryStatVal}>{formatTimer(workoutSeconds)}</Text>
+                <Text style={styles.summaryStatVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatTimer(workoutSeconds)}</Text>
                 <Text style={styles.summaryStatLabel}>Thời gian</Text>
               </View>
               <View style={styles.summaryDivider} />
               <View style={styles.summaryStatItem}>
-                <Text style={styles.summaryStatVal}>{Math.max(1, burnedCalories)} <Text style={{ fontSize: 11 }}>kcal</Text></Text>
+                <Text style={styles.summaryStatVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{Math.max(1, burnedCalories)} <Text style={{ fontSize: 11 }}>kcal</Text></Text>
                 <Text style={styles.summaryStatLabel}>Calo tiêu hao</Text>
               </View>
               <View style={styles.summaryDivider} />
               <View style={styles.summaryStatItem}>
-                <Text style={styles.summaryStatVal}>{watchStatus.connected && currentLiveBpm > 0 ? currentLiveBpm : '--'} <Text style={{ fontSize: 11 }}>BPM</Text></Text>
+                <Text style={styles.summaryStatVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{watchStatus.connected && currentLiveBpm > 0 ? currentLiveBpm : '--'} <Text style={{ fontSize: 11 }}>BPM</Text></Text>
                 <Text style={styles.summaryStatLabel}>Nhịp tim TB</Text>
               </View>
             </View>
@@ -330,8 +298,8 @@ export const SportScreen: React.FC = () => {
             <View style={[styles.activityIconBox, { backgroundColor: '#FFEDD5' }]}>
               <MaterialCommunityIcons name="foot-print" size={20} color="#EA580C" />
             </View>
-            <Text style={styles.activityValue}>{healthSummary.steps.toLocaleString()}</Text>
-            <Text style={styles.activityLabel}>{t('Bước chân', 'Steps')}</Text>
+            <Text style={styles.activityValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{healthSummary.steps.toLocaleString()}</Text>
+            <Text style={styles.activityLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{t('Bước chân', 'Steps')}</Text>
             <View style={styles.progressBarBg}>
               <View style={[styles.progressBarFill, { width: `${stepsGoalPercent}%`, backgroundColor: '#EA580C' }]} />
             </View>
@@ -343,8 +311,8 @@ export const SportScreen: React.FC = () => {
             <View style={[styles.activityIconBox, { backgroundColor: '#FEE2E2' }]}>
               <MaterialCommunityIcons name="fire" size={20} color="#DC2626" />
             </View>
-            <Text style={styles.activityValue}>{healthSummary.calories}</Text>
-            <Text style={styles.activityLabel}>{t('Calo tiêu hao', 'Calories')}</Text>
+            <Text style={styles.activityValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{healthSummary.calories}</Text>
+            <Text style={styles.activityLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{t('Calo tiêu hao', 'Calories')}</Text>
             <View style={styles.progressBarBg}>
               <View style={[styles.progressBarFill, { width: `${calGoalPercent}%`, backgroundColor: '#DC2626' }]} />
             </View>
@@ -356,8 +324,8 @@ export const SportScreen: React.FC = () => {
             <View style={[styles.activityIconBox, { backgroundColor: '#E0F2FE' }]}>
               <MaterialCommunityIcons name="map-marker-distance" size={20} color="#0284C7" />
             </View>
-            <Text style={styles.activityValue}>{distanceKm} <Text style={styles.unitText}>km</Text></Text>
-            <Text style={styles.activityLabel}>{t('Quãng đường', 'Distance')}</Text>
+            <Text style={styles.activityValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{distanceKm} <Text style={styles.unitText}>km</Text></Text>
+            <Text style={styles.activityLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{t('Quãng đường', 'Distance')}</Text>
             <View style={styles.progressBarBg}>
               <View style={[styles.progressBarFill, { width: `${distanceGoalPercent}%`, backgroundColor: '#0284C7' }]} />
             </View>
@@ -462,7 +430,12 @@ export const SportScreen: React.FC = () => {
                     <View style={[styles.sportIconCircle, { backgroundColor: isSelected ? Colors.white : sport.bgColor }]}>
                       <MaterialCommunityIcons name={sport.icon} size={22} color={sport.color} />
                     </View>
-                    <Text style={[styles.sportBtnName, isSelected && { color: sport.color, fontWeight: '700' }]}>
+                    <Text
+                      style={[styles.sportBtnName, isSelected && { color: sport.color, fontWeight: '700' }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.82}
+                    >
                       {sport.name}
                     </Text>
                   </TouchableOpacity>
@@ -600,9 +573,11 @@ const styles = StyleSheet.create({
   },
   activityCard: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: Colors.white,
     borderRadius: 18,
-    padding: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
     borderWidth: 1,
     borderColor: Colors.borderLight,
   },
@@ -687,6 +662,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.cardMuted,
     borderRadius: 14,
     paddingVertical: 12,
+    paddingHorizontal: 4,
     alignItems: 'center',
     borderWidth: 1.5,
     borderColor: 'transparent',
@@ -703,12 +679,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: Colors.textPrimary,
+    textAlign: 'center',
   },
   startWorkoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 13,
+    paddingHorizontal: 14,
     borderRadius: 14,
     gap: 8,
     shadowColor: Colors.black,
@@ -721,6 +699,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: Colors.white,
+    flexShrink: 1,
+    textAlign: 'center',
   },
 
   // Live Workout Panel Active
@@ -890,6 +870,8 @@ const styles = StyleSheet.create({
   },
   historyInfo: {
     flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   historyTitle: {
     fontSize: 14,
@@ -903,6 +885,7 @@ const styles = StyleSheet.create({
   },
   historyMetrics: {
     alignItems: 'flex-end',
+    flexShrink: 0,
   },
   historyCal: {
     fontSize: 13,
@@ -924,6 +907,8 @@ const styles = StyleSheet.create({
   },
   recoveryItem: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 6,
     alignItems: 'center',
   },
   verticalDivider: {
@@ -934,15 +919,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
     marginBottom: 4,
+    textAlign: 'center',
   },
   recoveryValue: {
     fontSize: 22,
     fontWeight: '800',
+    textAlign: 'center',
   },
   recoverySub: {
     fontSize: 11,
     color: Colors.textMuted,
     marginTop: 2,
+    textAlign: 'center',
   },
   tipBox: {
     flexDirection: 'row',
@@ -1010,6 +998,8 @@ const styles = StyleSheet.create({
   },
   summaryStatItem: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 4,
     alignItems: 'center',
   },
   summaryStatVal: {
@@ -1021,6 +1011,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.textSecondary,
     marginTop: 2,
+    textAlign: 'center',
   },
   summaryDivider: {
     width: 1,
