@@ -364,7 +364,7 @@
       waapiReveal(slideEl.querySelector(".cover-topbar"), "translate3d(0, -10px, 0)", 320, 0, t0);
       waapiReveal(slideEl.querySelectorAll(".cover-title > span"), "translate3d(0, 16px, 0)", 380, 50, t0 + 35);
       waapiReveal(slideEl.querySelector(".cover-subtitle"), "translate3d(0, 10px, 0)", 340, 0, t0 + 140);
-      waapiReveal(slideEl.querySelector(".watch-minimal"), "translate3d(0, 12px, 0) scale(0.96)", 420, 0, t0 + 75);
+      waapiReveal(slideEl.querySelector(".watch-minimal, .cover-photo-card"), "translate3d(0, 12px, 0) scale(0.96)", 420, 0, t0 + 75);
       waapiReveal(slideEl.querySelector(".cover-meta"), "translate3d(0, 10px, 0)", 320, 0, t0 + 180);
       waapiReveal(slideEl.querySelector(".cover-strip"), "translate3d(18px, 0, 0)", 360, 0, t0 + 50);
       return;
@@ -800,7 +800,7 @@
 
   // ==================== 2. HERO PPG WAVE (TAUPE/ALABASTER ON CHARCOAL) ====================
   const ppgCanvas = document.getElementById("ppgWaveCanvas");
-  const ppgCtx = ppgCanvas.getContext("2d");
+  const ppgCtx = ppgCanvas ? ppgCanvas.getContext("2d") : null;
   const heroBpmEl = document.getElementById("heroBpm");
   let ppgPhase = 0;
 
@@ -812,6 +812,7 @@
   }
 
   function drawPpgFrame(advance = false) {
+    if (!ppgCanvas || !ppgCtx) return;
     const w = ppgCanvas.width;
     const h = ppgCanvas.height;
     ppgCtx.clearRect(0, 0, w, h);
@@ -829,7 +830,7 @@
 
     if (advance) {
       ppgPhase += 0.013;
-      if (Math.random() < 0.015) {
+      if (heroBpmEl && Math.random() < 0.015) {
         heroBpmEl.textContent = String(75 + Math.floor(Math.random() * 4));
       }
     }
