@@ -1317,6 +1317,15 @@
           width: PDF_W,
           height: PDF_H,
           scale: CAPTURE_SCALE,
+          style: {
+            position: "relative",
+            inset: "0",
+            left: "0",
+            top: "0",
+            margin: "0",
+            transform: "none",
+            zoom: "1",
+          },
           backgroundColor: slideEl.classList.contains("slide-dark") || slideEl.classList.contains("slide-cover")
             ? "#262626"
             : "#f8f8f6",
