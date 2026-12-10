@@ -2,6 +2,8 @@
   "use strict";
 
   const STORAGE_KEY = "prowatch_en_user_scripts_v2";
+  const STORAGE_KEY_VI = "prowatch_vi_user_scripts_v1";
+  const LANG_KEY = "prowatch_script_lang_v1";
   const FONT_KEY = "prowatch_en_script_font_px_v1";
   const SYNC_STORAGE_KEY = "prowatch_en_slide_sync_v1";
   const CHANNEL_NAME = "prowatch-presenter-sync";
@@ -169,6 +171,169 @@
     }
   ];
 
+  const SAMPLE_SCRIPTS_VI = [
+    {
+      slide: 1,
+      title: "Mở đầu — ProWatch AI",
+      cue: "Cười tươi, nhìn quý thầy cô rồi chỉ tay sang chiếc đồng hồ bên phải",
+      paragraphs: [
+        "Dạ em chào quý thầy cô và các bạn. Em là **Lê Hữu Đàn**, sinh viên **BTEC FPT College International**. Hôm nay em xin phép trình bày đồ án tốt nghiệp của mình: **ProWatch AI: Edge Device Smartwatch**.",
+        "Đa số đồng hồ sức khỏe hiện nay vẫn cần mạng và máy chủ Cloud để phân tích dữ liệu. Trong đồ án này, em muốn làm ngược lại: xây dựng một **thiết bị biên (Edge Device)** chạy **TinyML** thẳng trên chip **XIAO ESP32-S3**.",
+        "Như thầy cô thấy bên phải, đây là chiếc đồng hồ thực tế em đã làm."
+      ]
+    },
+    {
+      slide: 2,
+      title: "Bố cục nội dung",
+      cue: "Đưa mắt lướt nhanh qua 6 phần chính",
+      paragraphs: [
+        "Đây là lộ trình ngắn gọn cho buổi bảo vệ hôm nay. Em sẽ đi từ lý do chọn xử lý tại biên và mục tiêu đồ án, rồi tới phần cứng chiếc đồng hồ. Tiếp theo là mô hình TinyML, nhận diện hoạt động và tối ưu BLE, rồi đến ứng dụng di động và cơ sở dữ liệu. Cuối buổi sẽ là kết quả kiểm thử và phần demo thực tế.",
+        "Sau khi demo xong sẽ có phần hỏi đáp để thầy cô góp ý và đặt câu hỏi ạ."
+      ]
+    },
+    {
+      slide: 3,
+      title: "Tại sao cần xử lý tại biên",
+      cue: "Chỉ sang trái cho vấn đề hiện tại, rồi sang phải cho giải pháp",
+      paragraphs: [
+        "Vậy tại sao mình cần chạy AI ngay trên đồng hồ thay vì đẩy lên Cloud? Nhìn vào thực tế hiện nay, đồng hồ sức khỏe thương mại thường khá đắt với người dùng phổ thông. Trong khi đó, các thiết bị IoT phụ thuộc Cloud lại cần internet, dễ bị trễ mạng hoặc gián đoạn phân tích AI khi mất kết nối, và liên tục gửi dữ liệu sức khỏe thô ra máy chủ ngoài cũng không tốt cho quyền riêng tư.",
+        "Vì vậy, ProWatch AI tập trung giải quyết đúng ba việc: **cảnh báo tức thì ngay cả khi không có mạng**, **phần cứng mở chi phí hợp lý**, và **bảo mật tại chỗ**, xử lý ngay trên tay rồi mới gửi bản ghi đã nén, mã hóa.",
+        "Đó là vấn đề em muốn giải quyết."
+      ]
+    },
+    {
+      slide: 4,
+      title: "Đối tượng & Mục tiêu",
+      cue: "Đưa tay lướt nhẹ qua 3 thẻ nội dung",
+      paragraphs: [
+        "Em thiết kế chiếc đồng hồ này cho ba nhóm người dùng chính: người lớn tuổi cần theo dõi nhịp tim và SpO₂ liên tục, người hay tập thể thao theo dõi vận động, giấc ngủ, và người dùng phổ thông hoặc cộng đồng IoT thích một thiết bị giá mềm, riêng tư.",
+        "Để làm được điều đó, em đặt ra ba mục tiêu rõ ràng: thiết kế đồng hồ **XIAO ESP32-S3** tiết kiệm pin, tích hợp **TinyML** lên đồng hồ, và kết nối trọn vẹn với app di động. Nói gọn lại, em muốn cảnh báo sức khỏe đáng tin cậy trở nên dễ tiếp cận hơn với mọi người.",
+        "Rõ mục tiêu rồi, giờ em mời thầy cô xem phần cứng thực tế em đã lắp."
+      ]
+    },
+    {
+      slide: 5,
+      title: "Thiết kế phần cứng",
+      cue: "Chỉ sơ đồ mạch bên trái, rồi 2 ảnh mẫu thật bên phải",
+      paragraphs: [
+        "Đây là toàn bộ linh kiện bên trong đồng hồ. Trái tim của máy là chip **Seeed XIAO ESP32-S3**, nối qua **I²C** với hai cảm biến: **MAX30102** đo nhịp tim/SpO₂ và **MPU6050** đo chuyển động. Máy có màn hình **1.54 inch**, **3 nút cảm ứng** và dùng **pin Li-Po**.",
+        "Bên phải là hai ảnh thật chiếc đồng hồ em đã hoàn thiện. Đồng hồ có giao diện khá bắt mắt và được thiết kế nhỏ nhẹ.",
+        "Tất nhiên phần cứng mới chỉ là một nửa. Câu hỏi quan trọng nhất là: làm sao đưa được AI vào chạy trên một con chip nhỏ xíu như thế này?"
+      ]
+    },
+    {
+      slide: 6,
+      title: "TinyML Pipeline: Dữ liệu tới Firmware",
+      cue: "Chỉ theo 5 bước từ trái sang phải",
+      paragraphs: [
+        "Đây là **quy trình TinyML 5 bước** em dùng để đưa dữ liệu thô thành model chạy trên đồng hồ. Em bắt đầu từ thu thập dữ liệu, làm sạch, gán nhãn rủi ro, rồi đem đi huấn luyện và kiểm thử.",
+        "Nhưng model AI bình thường thì quá nặng so với vi điều khiển, nên ở bước bốn em **lượng tử hóa sang INT8** để thu gọn dung lượng. Cuối cùng, em chuyển nó thành **mảng byte C++** nạp thẳng vào firmware, giúp **TFLite Micro** suy luận rủi ro theo thời gian thực ngay trên tay.",
+        "Giờ mình mở sâu hơn một chút để xem kiến trúc mạng Neural bên trong nhé."
+      ]
+    },
+    {
+      slide: 7,
+      title: "Kiến trúc mạng Neural & Suy luận tại biên",
+      cue: "Chỉ sơ đồ mạng Neural, sau đó nhấn mạnh các thông số chính",
+      paragraphs: [
+        "Nhìn vào đây, thầy cô có thể thấy sơ đồ mạng **Neural Network** khá đơn giản. Sau khi lọc nhiễu và chuẩn hóa **Z-score** (`z = (x − μ) / σ`), **6 thông số đầu vào** (`HR`, `SpO₂`, `Temp`, `Height`, `Weight`, `BMI`) đi qua đúng hai lớp ẩn nhỏ gồm **8** và **6 nơ-ron**, rồi qua **Sigmoid** để trả về `risk_level`.",
+        "Nhờ thiết kế tinh gọn như vậy, cả model chỉ nặng **3,104 Bytes (~3.03 KB)**, chạy trong **4 KB RAM**, mất khoảng **1.2 ms** mà độ chính xác vẫn đạt **99.97%**.",
+        "Mặc dù độ chính xác khá cao, nhưng đây cũng chỉ là thông số tham khảo và vẫn có thể sai lệch."
+      ]
+    },
+    {
+      slide: 8,
+      title: "Thuật toán nhận diện hoạt động",
+      cue: "Chỉ từ trên xuống dưới theo sơ đồ: Cảm biến → Lọc nhiễu → Tìm đỉnh → Walk/Run/Rest → nhánh Sleep bên phải",
+      paragraphs: [
+        "Trước tiên, đồng hồ đọc dữ liệu từ **MPU6050**, sau đó tiến hành lọc nhiễu bằng cách thực hiện tính toán. Dựa vào kết quả đó, máy sẽ phát hiện đỉnh chuyển động để đếm bước chân hoặc tính thời gian đứng yên. Cuối cùng, từ tốc độ bước và nhịp tim, đồng hồ sẽ nhận diện các hoạt động của người dùng.",
+        "Vậy là trên cổ tay đã có đủ dữ liệu rủi ro lẫn vận động. Bài toán khó tiếp theo là gửi dữ liệu này sang điện thoại mà không làm tụt pin nhanh."
+      ]
+    },
+    {
+      slide: 9,
+      title: "Tối ưu giao thức: JSON sang Binary",
+      cue: "Chỉ so sánh JSON vs Binary, rồi sang 3 lợi ích bên phải",
+      paragraphs: [
+        "Ở đây em so sánh gửi **JSON** và **Binary** qua BLE. Chuỗi **JSON** tốn khoảng **120 bytes** và bị chia thành nhiều gói, còn **Binary** chỉ tốn **18 bytes** (nhỏ hơn 85%).",
+        "Vì vậy, **Binary** rõ ràng có ưu thế vượt trội hơn: toàn bộ dữ liệu nằm gọn trong **1 gói BLE duy nhất** không bị trễ ghép gói. Kết hợp với **gửi theo lô (batch transmission)** và **lấy mẫu thích ứng (adaptive sampling)**, đồng hồ giảm tần suất phát Bluetooth và tiết kiệm pin đáng kể."
+      ]
+    },
+    {
+      slide: 10,
+      title: "Kiến trúc hệ sinh thái phần mềm",
+      cue: "Lướt tay qua 4 tầng phần mềm",
+      paragraphs: [
+        "Đây là cách **4 tầng phần mềm** phối hợp với nhau. **Đồng hồ** gửi dữ liệu trực tiếp qua **BLE 5.0** sang ứng dụng di động **React Native**. Tiếp đó, app đồng bộ qua **REST và WebSocket** lên **Backend Spring Boot** để xác thực **JWT** và xử lý nghiệp vụ, rồi lưu toàn bộ lịch sử sức khỏe vào **Supabase PostgreSQL**."
+      ]
+    },
+    {
+      slide: 11,
+      title: "Ứng dụng di động (1/2)",
+      cue: "Chỉ nhanh qua 4 màn hình chính",
+      paragraphs: [
+        "Đây là bốn màn hình chính của ứng dụng: **Home**, **Heart**, **Sport** và **Statistics**. Người dùng có thể xem nhanh nhịp tim trực tiếp, bước chân, các chế độ tập luyện và biểu đồ sức khỏe hằng ngày."
+      ]
+    },
+    {
+      slide: 12,
+      title: "Ứng dụng di động (2/2)",
+      cue: "Lướt qua 4 màn hình Cài đặt",
+      paragraphs: [
+        "Còn đây là các màn hình **Cài đặt** để quản lý đồng hồ và cá nhân hóa ứng dụng. Người dùng có thể kết nối Bluetooth, bật thông báo cuộc gọi/tin nhắn, đổi ngôn ngữ, chỉnh cỡ chữ và bật bảo mật **2FA**."
+      ]
+    },
+    {
+      slide: 13,
+      title: "Backend & Cơ sở dữ liệu (ERD)",
+      cue: "Chỉ sơ đồ ERD bên trái, sau đó 4 điểm nổi bật bảo mật bên phải",
+      paragraphs: [
+        "Bên trái là sơ đồ **ERD 4 bảng trên PostgreSQL** dùng để lưu người dùng, hồ sơ, thiết bị và lịch sử sức khỏe.",
+        "Để bảo vệ dữ liệu người dùng, phần Backend tập trung vào bốn điểm nổi bật về bảo mật: **Stateless JWT** xác thực mọi yêu cầu REST và WebSocket để tách biệt dữ liệu từng người dùng, **TOTP 2FA** thêm lớp khóa thứ hai phòng khi lộ mật khẩu, mã hóa **AES-256** bảo vệ thông tin cá nhân và dữ liệu sinh trắc, cùng **API Rate Limiting** theo IP và tài khoản để chặn spam và tấn công brute-force."
+      ]
+    },
+    {
+      slide: 14,
+      title: "Kết quả thực nghiệm AI",
+      cue: "Chỉ biểu đồ Accuracy bên trái và Loss bên phải",
+      paragraphs: [
+        "Về kiểm thử AI qua **15 epochs**, độ chính xác đạt **99.97%** và hàm mất mát giảm đều xuống **0.011**. Hai đường train và validation bám sát nhau, cho thấy mô hình học tốt và không bị overfitting."
+      ]
+    },
+    {
+      slide: 15,
+      title: "Hiệu năng hệ thống thực tế",
+      cue: "Chỉ 3 con số lớn: 1.2 ms, ~3.5 Hours, Stable Run",
+      paragraphs: [
+        "Khi chạy thực tế trên **XIAO ESP32-S3**, hệ thống đạt ba điểm chính: suy luận **1.2 ms** cho cảnh báo tức thì, thời lượng pin khoảng **3.5 tiếng**, và **hoạt động ổn định liên tục** với tín hiệu cảm biến mượt và kết nối BLE tin cậy."
+      ]
+    },
+    {
+      slide: 16,
+      title: "Giá trị cốt lõi & Hướng phát triển",
+      cue: "Chỉ 3 giá trị cốt lõi bên trái, sau đó F1–F3 bên phải",
+      paragraphs: [
+        "Tóm lại, đồ án có ba giá trị cốt lõi: **Hệ sinh thái khép kín**, **TinyML tại biên**, và **tối ưu 8B Binary cùng IMU 50Hz**. Về hướng phát triển, em dự định làm **cập nhật OTA qua BLE**, **mở rộng cảm biến với TinyLSTM / 1D-CNN**, và thiết kế **PCB tùy biến với Deep Sleep đa ngày**. Giờ em xin phép chuyển sang phần demo trực tiếp!"
+      ]
+    },
+    {
+      slide: 17,
+      title: "Demo thực tế",
+      cue: "Giơ đồng hồ ProWatch AI và mở ứng dụng di động",
+      paragraphs: [
+        "Em xin bắt đầu phần demo thực tế. Ngay trên cổ tay đây, em sẽ minh họa **ProWatch AI** đo nhịp tim và SpO₂ trực tiếp, tự chạy đánh giá rủi ro **TinyML** khi không có mạng, và đẩy dữ liệu thời gian thực qua **BLE** lên ứng dụng di động."
+      ]
+    },
+    {
+      slide: 18,
+      title: "Cảm ơn & Q&A",
+      cue: "Cười tươi, giao tiếp bằng mắt với quý thầy cô",
+      paragraphs: [
+        "Phần trình bày và demo của em đến đây là hết ạ. Em cảm ơn quý thầy cô và các bạn rất nhiều vì đã lắng nghe. Em rất mong nhận được góp ý và câu hỏi từ hội đồng ạ!"
+      ]
+    }
+  ];
+
   function safeStorageGet(key) {
     try {
       return window.localStorage.getItem(key);
@@ -186,8 +351,30 @@
     }
   }
 
-  function loadUserScripts() {
-    const raw = safeStorageGet(STORAGE_KEY);
+  function normalizeLang(lang) {
+    return lang === "vi" ? "vi" : "en";
+  }
+
+  function getScriptLang() {
+    return normalizeLang(safeStorageGet(LANG_KEY));
+  }
+
+  function setScriptLang(lang) {
+    const next = normalizeLang(lang);
+    safeStorageSet(LANG_KEY, next);
+    return next;
+  }
+
+  function getStorageKeyForLang(lang) {
+    return normalizeLang(lang || getScriptLang()) === "vi" ? STORAGE_KEY_VI : STORAGE_KEY;
+  }
+
+  function getSampleList(lang) {
+    return normalizeLang(lang || getScriptLang()) === "vi" ? SAMPLE_SCRIPTS_VI : SAMPLE_SCRIPTS;
+  }
+
+  function loadUserScripts(lang) {
+    const raw = safeStorageGet(getStorageKeyForLang(lang));
     if (!raw) return {};
     try {
       const parsed = JSON.parse(raw);
@@ -197,23 +384,26 @@
     }
   }
 
-  function saveAllUserScripts(map) {
-    safeStorageSet(STORAGE_KEY, JSON.stringify(map || {}));
+  function saveAllUserScripts(map, lang) {
+    safeStorageSet(getStorageKeyForLang(lang), JSON.stringify(map || {}));
   }
 
-  function getUserScript(slideIdx) {
-    const map = loadUserScripts();
+  function getUserScript(slideIdx, lang) {
+    const activeLang = normalizeLang(lang || getScriptLang());
+    const map = loadUserScripts(activeLang);
     const key = String(slideIdx);
     if (Object.prototype.hasOwnProperty.call(map, key) && typeof map[key] === "string") {
       return map[key];
     }
-    return formatSampleText(SAMPLE_SCRIPTS[slideIdx]);
+    const list = getSampleList(activeLang);
+    return formatSampleText(list[slideIdx]);
   }
 
-  function setUserScript(slideIdx, text) {
-    const map = loadUserScripts();
+  function setUserScript(slideIdx, text, lang) {
+    const activeLang = normalizeLang(lang || getScriptLang());
+    const map = loadUserScripts(activeLang);
     map[String(slideIdx)] = typeof text === "string" ? text : "";
-    saveAllUserScripts(map);
+    saveAllUserScripts(map, activeLang);
     return map;
   }
 
@@ -227,20 +417,22 @@
     return parts.join("\n\n");
   }
 
-  function loadSampleForSlide(slideIdx) {
-    const entry = SAMPLE_SCRIPTS[slideIdx];
+  function loadSampleForSlide(slideIdx, lang) {
+    const activeLang = normalizeLang(lang || getScriptLang());
+    const entry = getSampleList(activeLang)[slideIdx];
     const text = formatSampleText(entry);
-    if (text) setUserScript(slideIdx, text);
+    if (text) setUserScript(slideIdx, text, activeLang);
     return text;
   }
 
-  function loadAllSamples() {
+  function loadAllSamples(lang) {
+    const activeLang = normalizeLang(lang || getScriptLang());
     const map = {};
-    SAMPLE_SCRIPTS.forEach((entry, idx) => {
+    getSampleList(activeLang).forEach((entry, idx) => {
       const text = formatSampleText(entry);
       if (text) map[String(idx)] = text;
     });
-    saveAllUserScripts(map);
+    saveAllUserScripts(map, activeLang);
     return map;
   }
 
@@ -325,11 +517,17 @@
   }
 
   window.__PROWATCH_EN_SCRIPTS = SAMPLE_SCRIPTS;
+  window.__PROWATCH_VI_SCRIPTS = SAMPLE_SCRIPTS_VI;
   window.__PROWATCH_SCRIPT_STORE = {
     STORAGE_KEY,
+    STORAGE_KEY_VI,
+    LANG_KEY,
     FONT_KEY,
     SYNC_STORAGE_KEY,
     CHANNEL_NAME,
+    getScriptLang,
+    setScriptLang,
+    getSampleList,
     loadUserScripts,
     saveAllUserScripts,
     getUserScript,

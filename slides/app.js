@@ -1421,6 +1421,7 @@
     const scriptDrawerTextarea = document.getElementById("scriptDrawerTextarea");
     const scriptDrawerPreview = document.getElementById("scriptDrawerPreview");
     const scriptDrawerStatus = document.getElementById("scriptDrawerStatus");
+    const btnScriptLang = document.getElementById("btnScriptLang");
     const btnScriptMode = document.getElementById("btnScriptMode");
     const btnCloseScript = document.getElementById("btnCloseScript");
     const btnScriptSample = document.getElementById("btnScriptSample");
@@ -1463,20 +1464,34 @@
     }
 
     function renderScriptDrawerContent() {
+      const lang = scriptStore.getScriptLang ? scriptStore.getScriptLang() : "en";
+      const isViScript = lang === "vi";
       const slideNum = String(currentIdx + 1).padStart(2, "0");
       const totalStr = String(totalSlides).padStart(2, "0");
-      const title = slides[currentIdx]?.getAttribute("data-title") || `Slide ${currentIdx + 1}`;
-      scriptDrawerCounter.textContent = `SCRIPT · ${slideNum} / ${totalStr}`;
+      const sampleEntry = scriptStore.getSampleList ? scriptStore.getSampleList(lang)[currentIdx] : null;
+      const title =
+        (isViScript && sampleEntry?.title) ||
+        slides[currentIdx]?.getAttribute("data-title") ||
+        `Slide ${currentIdx + 1}`;
+      scriptDrawerCounter.textContent = `SCRIPT (${lang.toUpperCase()}) · ${slideNum} / ${totalStr}`;
       scriptDrawerTitle.textContent = title;
+      if (btnScriptLang) {
+        btnScriptLang.textContent = isViScript ? "VI → EN" : "EN → VI";
+        btnScriptLang.title = isViScript
+          ? "Chuyển sang script Tiếng Anh (EN)"
+          : "Chuyển sang script Tiếng Việt (VI)";
+      }
 
-      const rawText = scriptStore.getUserScript(currentIdx);
+      const rawText = scriptStore.getUserScript(currentIdx, lang);
       if (scriptDrawerTextarea.value !== rawText) {
         scriptDrawerTextarea.value = rawText;
       }
       scriptStore.renderScriptToElement(
         scriptDrawerPreview,
         rawText,
-        "No script entered for this slide yet. Switch to Edit to write or paste your own script."
+        isViScript
+          ? "Chưa có script tiếng Việt cho slide này. Chuyển sang Edit để nhập."
+          : "No script entered for this slide yet. Switch to Edit to write or paste your own script."
       );
     }
 
@@ -1571,6 +1586,15 @@
 
     if (btnScriptPanel) btnScriptPanel.addEventListener("click", toggleScriptDrawer);
     if (btnCloseScript) btnCloseScript.addEventListener("click", closeScriptDrawer);
+    if (btnScriptLang && scriptStore.setScriptLang) {
+      btnScriptLang.addEventListener("click", () => {
+        const nextLang = scriptStore.getScriptLang() === "vi" ? "en" : "vi";
+        scriptStore.setScriptLang(nextLang);
+        scriptDrawerStatus.textContent = nextLang === "vi" ? "Script: Tiếng Việt" : "Script: English";
+        renderScriptDrawerContent();
+        sendPresenterMsg({ type: "PROWATCH_SCRIPT_LANG", lang: nextLang });
+      });
+    }
     if (btnScriptMode) btnScriptMode.addEventListener("click", () => setPreviewMode(!isPreviewMode));
     if (btnPresentTv) btnPresentTv.addEventListener("click", launchTvPresentationMode);
     if (btnDrawerPresent) btnDrawerPresent.addEventListener("click", launchTvPresentationMode);
@@ -1608,6 +1632,9 @@
         if (data.index === currentIdx) {
           renderScriptDrawerContent();
         }
+      } else if (data.type === "PROWATCH_SCRIPT_LANG" && typeof data.lang === "string") {
+        if (scriptStore.setScriptLang) scriptStore.setScriptLang(data.lang);
+        renderScriptDrawerContent();
       } else if (data.type === "PROWATCH_PING") {
         sendPresenterMsg({ type: "PROWATCH_SLIDE_SYNC", index: currentIdx });
       } else if (data.type === "PROWATCH_EXIT_TV") {
@@ -1624,7 +1651,11 @@
       presenterChannel.addEventListener("message", (e) => handlePresenterSyncMessage(e.data));
     }
     window.addEventListener("storage", (e) => {
-      if (e.key === scriptStore.STORAGE_KEY) {
+      if (
+        e.key === scriptStore.STORAGE_KEY ||
+        e.key === scriptStore.STORAGE_KEY_VI ||
+        e.key === scriptStore.LANG_KEY
+      ) {
         renderScriptDrawerContent();
       } else if (e.key === scriptStore.SYNC_STORAGE_KEY && e.newValue) {
         try {

@@ -490,6 +490,7 @@
       </div>
 
       <div class="actions-group">
+        <button id="btnScriptLang" class="btn mono" title="Switch script language EN / VI (L)">EN → VI</button>
         <button id="btnFontDec" class="btn btn-icon mono" title="Decrease font size">A−</button>
         <button id="btnFontInc" class="btn btn-icon mono" title="Increase font size">A+</button>
         <button id="btnToggleEdit" class="btn" title="Edit script for current slide (E)">Edit</button>
@@ -532,7 +533,7 @@
         </div>
 
         <div class="hotkey-hint mono">
-          <span>Controls: ← / → / Space to change slide · E to edit</span>
+          <span>Controls: ← / → / Space to change slide · E to edit · L to switch EN / VI</span>
         </div>
       </section>
 
@@ -574,6 +575,7 @@
 
       const btnPrev = document.getElementById("btnPrev");
       const btnNext = document.getElementById("btnNext");
+      const btnScriptLang = document.getElementById("btnScriptLang");
       const btnFontDec = document.getElementById("btnFontDec");
       const btnFontInc = document.getElementById("btnFontInc");
       const btnToggleEdit = document.getElementById("btnToggleEdit");
@@ -606,8 +608,13 @@
       }
       updateSyncBadge(isSynced);
 
+      function getActiveLang() {
+        return store && store.getScriptLang ? store.getScriptLang() : "en";
+      }
+
       function getSlideTitle(idx) {
-        return sampleList[idx]?.title || `Slide ${idx + 1}`;
+        const list = store && store.getSampleList ? store.getSampleList(getActiveLang()) : sampleList;
+        return list[idx]?.title || sampleList[idx]?.title || `Slide ${idx + 1}`;
       }
 
       function stripMarkersForPreview(raw) {
@@ -639,14 +646,23 @@
       }
 
       function renderCurrentSlide() {
+        const lang = getActiveLang();
+        const isVi = lang === "vi";
         const numStr = String(currentIdx + 1).padStart(2, "0");
         counterEl.textContent = `${numStr} / ${String(TOTAL).padStart(2, "0")}`;
-        slideBadgeEl.textContent = `SLIDE ${numStr}`;
+        slideBadgeEl.textContent = `SLIDE ${numStr} · ${lang.toUpperCase()}`;
         slideTitleEl.textContent = getSlideTitle(currentIdx);
         btnPrev.disabled = currentIdx <= 0;
         btnNext.disabled = currentIdx >= TOTAL - 1;
+        if (btnScriptLang) {
+          btnScriptLang.textContent = isVi ? "VI → EN" : "EN → VI";
+          btnScriptLang.classList.toggle("is-active", isVi);
+          btnScriptLang.title = isVi
+            ? "Switch to English script (L)"
+            : "Chuyển sang script Tiếng Việt (L)";
+        }
 
-        const rawScript = store ? store.getUserScript(currentIdx) : "";
+        const rawScript = store ? store.getUserScript(currentIdx, lang) : "";
         if (isEditing) {
           textareaEl.value = rawScript;
         }
@@ -654,21 +670,23 @@
           store.renderScriptToElement(
             readViewEl,
             rawScript,
-            "No script entered for this slide yet. Click Edit (or press E) to type or paste your own script."
+            isVi
+              ? "Chưa có script tiếng Việt cho slide này. Bấm Edit (hoặc phím E) để nhập."
+              : "No script entered for this slide yet. Click Edit (or press E) to type or paste your own script."
           );
         }
 
         if (currentIdx + 1 < TOTAL) {
           const nextNum = String(currentIdx + 2).padStart(2, "0");
-          upNextLblEl.textContent = `UP NEXT · ${nextNum}`;
+          upNextLblEl.textContent = `${isVi ? "TIẾP THEO" : "UP NEXT"} · ${nextNum}`;
           upNextTitleEl.textContent = getSlideTitle(currentIdx + 1);
-          const nextRaw = store ? store.getUserScript(currentIdx + 1) : "";
+          const nextRaw = store ? store.getUserScript(currentIdx + 1, lang) : "";
           const preview = stripMarkersForPreview(nextRaw);
-          upNextSnippetEl.textContent = preview || "No script entered for the next slide yet.";
+          upNextSnippetEl.textContent = preview || (isVi ? "Chưa có script cho slide tiếp theo." : "No script entered for the next slide yet.");
         } else {
-          upNextLblEl.textContent = "END OF DECK";
-          upNextTitleEl.textContent = "Final Slide (Q&A)";
-          upNextSnippetEl.textContent = "Ready for audience questions.";
+          upNextLblEl.textContent = isVi ? "CUỐI BÀI" : "END OF DECK";
+          upNextTitleEl.textContent = isVi ? "Slide cuối (Hỏi đáp)" : "Final Slide (Q&A)";
+          upNextSnippetEl.textContent = isVi ? "Sẵn sàng phần hỏi đáp với hội đồng." : "Ready for audience questions.";
         }
 
         renderSlideList();
@@ -748,6 +766,17 @@
         broadcast({ type: "PROWATCH_SCRIPT_UPDATED", index: currentIdx, text: "" });
       });
 
+      function toggleScriptLang() {
+        if (!store || !store.setScriptLang) return;
+        const nextLang = getActiveLang() === "vi" ? "en" : "vi";
+        store.setScriptLang(nextLang);
+        renderCurrentSlide();
+        broadcast({ type: "PROWATCH_SCRIPT_LANG", lang: nextLang });
+      }
+
+      if (btnScriptLang) {
+        btnScriptLang.addEventListener("click", toggleScriptLang);
+      }
       btnPrev.addEventListener("click", () => selectSlide(currentIdx - 1, true));
       btnNext.addEventListener("click", () => selectSlide(currentIdx + 1, true));
       btnFontDec.addEventListener("click", () => applyFontSize(fontPx - 2));
@@ -788,6 +817,9 @@
           } else {
             renderSlideList();
           }
+        } else if (data.type === "PROWATCH_SCRIPT_LANG" && typeof data.lang === "string") {
+          if (store && store.setScriptLang) store.setScriptLang(data.lang);
+          renderCurrentSlide();
         } else if (data.type === "PROWATCH_PING") {
           updateSyncBadge(true);
           broadcast({ type: "PROWATCH_PONG", index: currentIdx });
@@ -800,7 +832,11 @@
       }
       window.addEventListener("storage", (e) => {
         if (!store) return;
-        if (e.key === store.STORAGE_KEY) {
+        if (
+          e.key === store.STORAGE_KEY ||
+          e.key === store.STORAGE_KEY_VI ||
+          e.key === store.LANG_KEY
+        ) {
           renderCurrentSlide();
         } else if (e.key === store.SYNC_STORAGE_KEY && e.newValue) {
           try {
@@ -836,6 +872,9 @@
         } else if (e.key.toLowerCase() === "e") {
           e.preventDefault();
           setEditMode(!isEditing);
+        } else if (e.key.toLowerCase() === "l") {
+          e.preventDefault();
+          toggleScriptLang();
         }
       });
 
