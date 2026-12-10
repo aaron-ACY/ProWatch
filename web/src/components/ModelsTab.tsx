@@ -184,7 +184,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({ models }) => {
             </div>
             <div className="flex items-baseline gap-1 mt-2">
               <span className="font-mono text-3xl font-semibold tabular-nums" style={{ color: '#23BF5C' }}>
-                {(activeModel.benchmarks.accuracy * 100).toFixed(1)}%
+                {(activeModel.benchmarks.accuracy * 100).toFixed(2)}%
               </span>
             </div>
             {/* Progress bar phẳng theo DESIGN.md */}
@@ -434,13 +434,13 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({ models }) => {
 
           <div className="border-t border-zinc-200 pt-3 flex items-center justify-between text-xs text-zinc-600 flex-wrap gap-2">
             <span>
-              Precision: <strong className="font-mono font-semibold text-zinc-900 ml-1">{(activeModel.metrics.precision * 100).toFixed(1)}%</strong>
+              Precision: <strong className="font-mono font-semibold text-zinc-900 ml-1">{(activeModel.metrics.precision * 100).toFixed(2)}%</strong>
             </span>
             <span>
-              Recall: <strong className="font-mono font-semibold text-zinc-900 ml-1">{(activeModel.metrics.recall * 100).toFixed(1)}%</strong>
+              Recall: <strong className="font-mono font-semibold text-zinc-900 ml-1">{(activeModel.metrics.recall * 100).toFixed(2)}%</strong>
             </span>
             <span>
-              F1-score: <strong className="font-mono font-semibold text-zinc-900 ml-1">{(activeModel.metrics.f1_score * 100).toFixed(1)}%</strong>
+              F1-score: <strong className="font-mono font-semibold text-zinc-900 ml-1">{(activeModel.metrics.f1_score * 100).toFixed(2)}%</strong>
             </span>
           </div>
         </div>
@@ -558,7 +558,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({ models }) => {
                     {/* 6. Latency */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
                       <div className="font-mono font-medium text-zinc-800 text-xs">
-                        {infVal.split('/')[0].trim()}
+                        {infVal.split(' ')[0]}
                       </div>
                       <div className="text-[10px] text-zinc-500 mt-0.5">
                         ms
@@ -568,7 +568,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({ models }) => {
                     {/* 7. Accuracy (Màu xanh chuẩn #23BF5C) */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
                       <span className="font-mono font-bold text-sm" style={{ color: '#23BF5C' }}>
-                        {(m.benchmarks.accuracy * 100).toFixed(1)}%
+                        {(m.benchmarks.accuracy * 100).toFixed(2)}%
                       </span>
                     </td>
 

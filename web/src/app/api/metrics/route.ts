@@ -29,25 +29,26 @@ export async function GET() {
         status: 'SUCCESS',
         model_id: 'HEALTH-RISK-MLP-v1.0',
         timestamp: new Date().toISOString(),
-        test_loss: 0.00003,
-        test_accuracy: 1.0,
-        macro_precision: 1.0,
-        macro_recall: 1.0,
-        macro_f1: 1.0,
+        test_loss: 0.011,
+        test_accuracy: 0.9997,
+        macro_precision: 0.9997,
+        macro_recall: 0.9997,
+        macro_f1: 0.9997,
         confusion_matrix: [
-          [4411, 0, 0],
-          [0, 2060, 0],
+          [4420, 0, 0],
+          [2, 2059, 0],
           [0, 0, 0]
         ],
         classification_report: {
-          Low: { precision: 1.0, recall: 1.0, f1_score: 1.0, support: 4411 },
-          Medium: { precision: 1.0, recall: 1.0, f1_score: 1.0, support: 2060 },
+          Low: { precision: 0.9995, recall: 1.0, f1_score: 0.9998, support: 4420 },
+          Medium: { precision: 1.0, recall: 0.999, f1_score: 0.9995, support: 2061 },
           High: { precision: 1.0, recall: 1.0, f1_score: 1.0, support: 0 }
         },
         training_config: {
           epochs_trained: 15,
-          train_samples: 20705,
-          test_samples: 6471
+          train_samples: 20736,
+          val_samples: 5184,
+          test_samples: 6481
         }
       };
     }
@@ -92,8 +93,8 @@ export async function GET() {
       benchmarks: {
         preprocessing: 'StandardScaler (6 vital features)',
         normalization: 'Z-Score (Fit trên Train Set)',
-        model_size: `${tfliteKb} (INT8 Micro)`,
-        ram_usage: '2.4 KB',
+        model_size: `${tfliteKb} (3,104B INT8)`,
+        ram_usage: '4 KB (Tensor Arena)',
         inference_time: '1.2 ms / sample',
         accuracy: accuracy,
       },
