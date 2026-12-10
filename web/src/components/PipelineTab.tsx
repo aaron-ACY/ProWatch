@@ -659,7 +659,8 @@ export const PipelineTab: React.FC<PipelineTabProps> = ({
           epochs: 15,
           batch_size: 32,
           trigger_source: 'web_dashboard',
-          run_id: runId
+          run_id: runId,
+          demo_only: true
         })
       });
 

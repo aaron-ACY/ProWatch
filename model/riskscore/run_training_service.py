@@ -10,6 +10,8 @@ import http.server
 import subprocess
 import json
 import sys
+import shutil
+import tempfile
 from pathlib import Path
 
 # Cấu hình UTF-8 an toàn cho Windows console
@@ -69,6 +71,9 @@ class TrainingTaskHandler(http.server.BaseHTTPRequestHandler):
 
             epochs = str(payload.get("epochs", 15))
             batch_size = str(payload.get("batch_size", 32))
+            # Mặc định demo_only=True để bảo vệ thư mục artifacts/ gốc khi demo qua n8n/Web/Telegram
+            # (chỉ ghi đè artifacts/ khi gửi tường minh "demo_only": false)
+            demo_only = bool(payload.get("demo_only", True))
             
             # Mặc định sử dụng chiến lược HYBRID kết hợp Supabase + Dataset
             data_mode = str(payload.get("data_mode", "hybrid"))
@@ -76,10 +81,18 @@ class TrainingTaskHandler(http.server.BaseHTTPRequestHandler):
                 data_mode = "hybrid"
 
             print(f"\n[n8n Trigger] Nhận yêu cầu huấn luyện từ n8n:")
-            print(f"  -> Chiến lược dữ liệu: {data_mode.upper()} | Epochs: {epochs} | Batch Size: {batch_size}")
+            print(f"  -> Chiến lược dữ liệu: {data_mode.upper()} | Epochs: {epochs} | Batch Size: {batch_size} | Demo Only: {demo_only}")
             print(f"  -> Đang thực thi: {TRAIN_SCRIPT.name}...")
 
+            artifacts_dir = BASE_DIR / "artifacts"
+            backup_root = None
+            backup_artifacts = None
             try:
+                if demo_only and artifacts_dir.exists():
+                    backup_root = Path(tempfile.mkdtemp(prefix="prowatch_artifacts_bak_"))
+                    backup_artifacts = backup_root / "artifacts"
+                    shutil.copytree(artifacts_dir, backup_artifacts)
+
                 # Thực thi script huấn luyện Python độc lập
                 cmd = [
                     PYTHON_EXE,
@@ -105,6 +118,7 @@ class TrainingTaskHandler(http.server.BaseHTTPRequestHandler):
                         "message": f"Quá trình huấn luyện mô hình ({data_mode.upper()}) hoàn thành thành công!",
                         "returncode": proc.returncode,
                         "data_mode": data_mode,
+                        "demo_only": demo_only,
                         "metrics": metrics_data
                     }
                     print("  -> Huấn luyện THÀNH CÔNG! Đã phản hồi JSON về cho n8n.")
@@ -125,6 +139,15 @@ class TrainingTaskHandler(http.server.BaseHTTPRequestHandler):
                     "status": "ERROR",
                     "message": f"Ngoại lệ hệ thống: {str(e)}"
                 })
+            finally:
+                if demo_only and backup_artifacts and backup_artifacts.exists():
+                    try:
+                        shutil.copytree(backup_artifacts, artifacts_dir, dirs_exist_ok=True)
+                        print("  -> [Demo Only] Đã khôi phục nguyên trạng thư mục artifacts gốc (không ghi đè model chính).")
+                    except Exception as restore_err:
+                        print(f"  -> [Demo Only] Cảnh báo không thể khôi phục artifacts: {restore_err}")
+                if backup_root and backup_root.exists():
+                    shutil.rmtree(backup_root, ignore_errors=True)
         else:
             self._send_json_response(404, {"error": "Endpoint not found"})
 
