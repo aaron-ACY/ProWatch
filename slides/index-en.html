@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProWatch AI — Technical Presentation</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23262626' stroke-width='2'%3E%3Crect x='5' y='4' width='14' height='16' rx='4'/%3E%3Cpath d='M8 12h2l1.5-3 2 6L15 12h1'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Montserrat:wght@500;600;700;800&display=swap"
+    rel="stylesheet" crossorigin="anonymous" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <!-- Top Thin Progress Bar -->
+  <div class="top-progress" role="progressbar" aria-valuemin="1" aria-valuemax="18" aria-valuenow="1">
+    <div id="progressBar" class="top-progress-fill"></div>
+  </div>
+
+  <!-- 16:9 Stage Viewport -->
+  <main id="deck" class="stage" aria-live="polite">
+    <div class="slide-frame">
+
+      <!-- ==================== SLIDE 1: COVER (DARK + RIGHT STRIP) ==================== -->
+      <section class="slide slide-cover active" data-slide="0" data-title="Cover — ProWatch AI">
+        <div class="cover-main">
+          <header class="cover-topbar" data-anim="stagger">
+            <span class="cover-brand">PROWATCH AI</span>
+            <span class="cover-mid">TECHNICAL PRESENTATION</span>
+            <span class="cover-right">FIRMWARE</span>
+          </header>
+
+          <div class="cover-center">
+            <div class="cover-title-col">
+              <h1 class="cover-title" data-anim="stagger">
+                <span class="title-light">PROWATCH AI</span>
+                <span class="title-heavy">EDGE DEVICE</span>
+                <span class="title-heavy">SMARTWATCH</span>
+              </h1>
+              <p class="cover-subtitle" data-anim="stagger">
+                A health-monitoring smartwatch ecosystem integrating <strong>on-device TinyML</strong> on XIAO ESP32-S3,
+                optimized <strong>BLE</strong> protocol &amp; automated <strong>n8n MLOps</strong>.
+              </p>
+            </div>
+
+            <div class="cover-watch-col" data-anim="hero-watch">
+              <div class="watch-minimal">
+                <div class="watch-face">
+                  <div class="watch-face-top mono">
+                    <span>BLE 5.0</span>
+                    <span class="watch-tag">LOW RISK · 0.05</span>
+                  </div>
+                  <div class="watch-bpm-wrap">
+                    <span id="heroBpm" class="watch-bpm mono">76</span>
+                    <span class="watch-unit">BPM · SpO₂ 98%</span>
+                  </div>
+                  <canvas id="ppgWaveCanvas" width="220" height="54"></canvas>
+                  <div class="watch-face-bot mono">
+                    <span>STEPS 6,420</span>
+                    <span>BAT 90%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <footer class="cover-meta" data-anim="stagger">
+            <div class="meta-col">
+              <span class="meta-lbl">BTEC FPT College International</span>
+              <strong class="meta-val">Room 104</strong>
+            </div>
+            <div class="meta-col">
+              <span class="meta-lbl">Presented By</span>
+              <strong class="meta-val">Le Huu Dan</strong>
+            </div>
+            <div class="meta-col">
+              <span class="meta-lbl">Date</span>
+              <strong class="meta-val">16 / 12 / 2026</strong>
+            </div>
+          </footer>
+        </div>
+
+        <aside class="cover-strip" aria-hidden="true">
+          <span class="strip-text mono">prowatch-dashboard.vercel.app</span>
+        </aside>
+      </section>
+
+      <!-- ==================== SLIDE 2: AGENDA ==================== -->
+      <section class="slide slide-light" data-slide="1" data-title="Agenda">
+        <div class="slide-header slide-header-compact" data-anim="stagger">
+          <div>
+            <h2>Agenda</h2>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-agenda-list" data-anim="stagger">
+          <div class="agenda-row" data-goto-slide="2">
+            <span class="agenda-num mono">01</span>
+            <h3>Problem Statement, Target Audience &amp; Project Objectives</h3>
+            <span class="agenda-line" aria-hidden="true"></span>
+            <span class="agenda-range mono">SLIDE 03 – 04</span>
+          </div>
+
+          <div class="agenda-row" data-goto-slide="4">
+            <span class="agenda-num mono">02</span>
+            <h3>Hardware Design — XIAO ESP32-S3 Wearable</h3>
+            <span class="agenda-line" aria-hidden="true"></span>
+            <span class="agenda-range mono">SLIDE 05</span>
+          </div>
+
+          <div class="agenda-row" data-goto-slide="5">
+            <span class="agenda-num mono">03</span>
+            <h3>TinyML Pipeline &amp; On-Device Neural Network Architecture</h3>
+            <span class="agenda-line" aria-hidden="true"></span>
+            <span class="agenda-range mono">SLIDE 06 – 07</span>
+          </div>
+
+          <div class="agenda-row" data-goto-slide="7">
+            <span class="agenda-num mono">04</span>
+            <h3>Activity Recognition Algorithm &amp; Binary BLE Optimization</h3>
+            <span class="agenda-line" aria-hidden="true"></span>
+            <span class="agenda-range mono">SLIDE 08 – 09</span>
+          </div>
+
+          <div class="agenda-row" data-goto-slide="9">
+            <span class="agenda-num mono">05</span>
+            <h3>Software Ecosystem, Mobile App &amp; Database Design</h3>
+            <span class="agenda-line" aria-hidden="true"></span>
+            <span class="agenda-range mono">SLIDE 10 – 13</span>
+          </div>
+
+          <div class="agenda-row" data-goto-slide="13">
+            <span class="agenda-num mono">06</span>
+            <h3>Experimental Benchmarks, Core Contributions &amp; Future Roadmap</h3>
+            <span class="agenda-line" aria-hidden="true"></span>
+            <span class="agenda-range mono">SLIDE 14 – 16</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 3: WHY SHIFT TO THE EDGE ==================== -->
+      <section class="slide slide-light" data-slide="2" data-title="Why Shift to the Edge">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Why Shift Processing to the Edge Device</h2>
+            <p class="slide-desc">From the <strong>current limitations</strong> of cloud-dependent wearables to the
+              <strong>need</strong> for instant, private health monitoring right on the wrist.
+            </p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-mission-grid tpl-mission-sym">
+          <div class="mission-col" data-anim="stagger">
+            <div class="needs-head mono">CURRENT CHALLENGES</div>
+            <div class="circle-list">
+              <div class="circle-row">
+                <div class="circle-icon tone-1">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M14.5 9a2.5 2.5 0 0 0-5 0c0 2 5 1.5 5 4a2.5 2.5 0 0 1-5 0M12 6.5v11" />
+                  </svg>
+                </div>
+                <div>
+                  <h4>High Commercial Product Cost</h4>
+                  <p>Commercial health-tracking smartwatches are often expensive, creating a major barrier for everyday
+                    consumers.</p>
+                </div>
+              </div>
+              <div class="circle-row">
+                <div class="circle-icon tone-3">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+                    <path d="M1.42 9a16 16 0 0 1 21.16 0" />
+                    <line x1="2" y1="2" x2="22" y2="22" />
+                  </svg>
+                </div>
+                <div>
+                  <h4>Cloud-Dependent IoT Architecture</h4>
+                  <p>Monitoring and risk alerts are interrupted whenever internet connectivity is unavailable.</p>
+                </div>
+              </div>
+              <div class="circle-row">
+                <div class="circle-icon tone-4">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <circle cx="12" cy="15.5" r="0.6" fill="currentColor" />
+                  </svg>
+                </div>
+                <div>
+                  <h4>Data Privacy &amp; Security Risks</h4>
+                  <p>Continuous raw biometric transmission to external servers increases exposure and leakage risks.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mission-col" data-anim="stagger">
+            <div class="needs-head mono">KEY NEEDS</div>
+            <div class="circle-list">
+              <div class="circle-row">
+                <div class="circle-icon tone-1">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 2" />
+                  </svg>
+                </div>
+                <div>
+                  <h4>Real-Time Offline Monitoring</h4>
+                  <p>Reliable health tracking anytime and anywhere, even without an active internet connection.</p>
+                </div>
+              </div>
+              <div class="circle-row">
+                <div class="circle-icon tone-3">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="4" y="4" width="16" height="16" rx="2" />
+                    <rect x="9" y="9" width="6" height="6" />
+                  </svg>
+                </div>
+                <div>
+                  <h4>Affordable &amp; Accessible Hardware</h4>
+                  <p>Deliver an accessible price point so health-monitoring wearables reach a broad audience.</p>
+                </div>
+              </div>
+              <div class="circle-row">
+                <div class="circle-icon tone-4">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                </div>
+                <div>
+                  <h4>Privacy by Design at the Source</h4>
+                  <p>Process biometric signals locally on the wearable, syncing only compressed and encrypted records.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 4: TARGET AUDIENCE, OBJECTIVES & PURPOSE ==================== -->
+      <section class="slide slide-light" data-slide="3" data-title="Target Audience, Objectives & Purpose">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Target Audience, Objectives &amp; Purpose</h2>
+            <p class="slide-desc">Clearly defining the <strong>target user groups</strong>, <strong>technical
+                objectives</strong>, and <strong>practical impact</strong> of the ProWatch AI ecosystem.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-purpose-grid" data-anim="stagger">
+          <!-- Column 1: Target Audience -->
+          <div class="purpose-card">
+            <div class="purpose-head">
+              <div class="purpose-head-left">
+                <span class="purpose-kicker mono">01 · TARGET AUDIENCE</span>
+                <h3>Target Audience</h3>
+              </div>
+              <div class="purpose-icon tone-1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </div>
+            </div>
+            <div class="purpose-list">
+              <div class="purpose-item">
+                <strong>Continuous Health Monitoring Users</strong>
+                <p>Elderly individuals or users with cardiovascular and respiratory risks needing heart rate, SpO₂, and
+                  early alerts anytime.</p>
+              </div>
+              <div class="purpose-item">
+                <strong>Daily Fitness &amp; Active Users</strong>
+                <p>Users tracking steps, sleep, and workout performance across running, walking, cycling, gym, and yoga
+                  modes.</p>
+              </div>
+              <div class="purpose-item">
+                <strong>Everyday Users &amp; IoT Community</strong>
+                <p>Users prioritizing affordable cost, personal data privacy, and an open wearable hardware platform.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2: Technical Objectives -->
+          <div class="purpose-card tone-stone">
+            <div class="purpose-head">
+              <div class="purpose-head-left">
+                <span class="purpose-kicker mono">02 · OBJECTIVES</span>
+                <h3>Technical Objectives</h3>
+              </div>
+              <div class="purpose-icon tone-3">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="5" />
+                  <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                </svg>
+              </div>
+            </div>
+            <div class="purpose-list">
+              <div class="purpose-item">
+                <strong>Biometric Wearable Hardware Design</strong>
+                <p>Build XIAO ESP32-S3 hardware integrating heart rate, SpO₂, MPU6050 sensors, and power-efficient BLE
+                  transmission.</p>
+              </div>
+              <div class="purpose-item">
+                <strong>TinyML Health Risk Model Optimization</strong>
+                <p>Develop and quantize a health risk classification model for low-latency inference directly at the
+                  edge.</p>
+              </div>
+              <div class="purpose-item">
+                <strong>Companion App &amp; System Integration</strong>
+                <p>Integrate the wearable with a companion mobile app to visualize vital metrics and health risk
+                  classifications.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 3: Purpose -->
+          <div class="purpose-card tone-charcoal-accent">
+            <div class="purpose-head">
+              <div class="purpose-head-left">
+                <span class="purpose-kicker mono">03 · PURPOSE</span>
+                <h3>Purpose &amp; Impact</h3>
+              </div>
+              <div class="purpose-icon tone-4">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path
+                    d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z" />
+                  <path d="M8.5 12.5h2l1.2-2.5 1.8 4.5 1.2-2h1.8" />
+                </svg>
+              </div>
+            </div>
+            <div class="purpose-list">
+              <div class="purpose-item">
+                <strong>Affordable Health Wearable Access</strong>
+                <p>Bridge the cost gap compared to premium commercial smartwatches while aligning with clinical
+                  assessment standards.</p>
+              </div>
+              <div class="purpose-item">
+                <strong>Proactive Health Risk Prevention</strong>
+                <p>Shift from passive logging to instant on-wrist alerts, supporting early detection of vital sign
+                  anomalies.</p>
+              </div>
+              <div class="purpose-item">
+                <strong>Privacy Protection at the Source</strong>
+                <p>Process biometric signals directly on the wearable device, safeguarding personal data through local
+                  edge computing.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 6: HARDWARE DESIGN ==================== -->
+      <section class="slide slide-light" data-slide="4" data-title="Hardware Design">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Hardware Design: Optimized for Wearables</h2>
+            <p class="slide-desc">Schematic connecting the <strong>Seeed XIAO ESP32-S3</strong> MCU, I²C biometric
+              sensors, SPI display, capacitive touch controls, and Li-Po power.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-hw-schematic-grid" data-anim="stagger">
+          <div class="stone-card hw-img-box">
+            <img src="assets/hardware-schematic.png" alt="ProWatch XIAO ESP32-S3 Hardware Schematic"
+              class="hw-schematic-img" decoding="async" />
+          </div>
+
+          <div class="hw-photos-col">
+            <div class="stone-card hw-photo-slot">
+              <!-- Replace .hw-photo-placeholder with actual product photo: <img src="assets/product-1.jpg" alt="Actual product photo 1" class="hw-photo-img" /> -->
+              <div class="hw-photo-placeholder">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <circle cx="8.5" cy="10.5" r="1.5" />
+                  <path d="m21 15-4.5-4.5L7 19" />
+                </svg>
+                <span class="hw-photo-tag mono">01 · ACTUAL PRODUCT PHOTO</span>
+                <span class="hw-photo-hint">Insert actual hardware / wearable photo #1 here</span>
+              </div>
+            </div>
+
+            <div class="stone-card hw-photo-slot">
+              <!-- Replace .hw-photo-placeholder with actual product photo: <img src="assets/product-2.jpg" alt="Actual product photo 2" class="hw-photo-img" /> -->
+              <div class="hw-photo-placeholder">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <circle cx="8.5" cy="10.5" r="1.5" />
+                  <path d="m21 15-4.5-4.5L7 19" />
+                </svg>
+                <span class="hw-photo-tag mono">02 · ACTUAL PRODUCT PHOTO</span>
+                <span class="hw-photo-hint">Insert actual hardware / wearable photo #2 here</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 7: TINYML PIPELINE ==================== -->
+      <section class="slide slide-light" data-slide="5" data-title="TinyML Pipeline: Data to Firmware">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>TinyML Pipeline: From Data to Firmware</h2>
+            <p class="slide-desc">End-to-end workflow from biometric data collection to real-time health risk inference
+              on the microcontroller.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="pipe-diagram-wrap" data-anim="stagger">
+          <div class="pipe5-track pipe5-visual">
+            <div class="pipe5-node">
+              <div class="pipe5-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="8" y1="13" x2="16" y2="13" />
+                  <line x1="8" y1="17" x2="16" y2="17" />
+                  <line x1="12" y1="10" x2="12" y2="19" />
+                </svg>
+              </div>
+              <h4>Data Collection</h4>
+              <p>Aggregates standard clinical datasets with live Supabase telemetry, cleans records, and assigns risk
+                labels.</p>
+            </div>
+
+            <div class="pipe5-arrow" aria-hidden="true">
+              <svg viewBox="0 0 36 24">
+                <line x1="2" y1="12" x2="26" y2="12" stroke="#786a59" stroke-width="2" />
+                <polygon points="24,7 34,12 24,17" fill="#786a59" />
+              </svg>
+            </div>
+
+            <div class="pipe5-node">
+              <div class="pipe5-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <circle cx="5" cy="7" r="2" />
+                  <circle cx="5" cy="17" r="2" />
+                  <circle cx="12" cy="5" r="2" />
+                  <circle cx="12" cy="12" r="2" />
+                  <circle cx="12" cy="19" r="2" />
+                  <circle cx="19" cy="12" r="2" />
+                  <path d="M7 7l3-1.5M7 7l3 4M7 17l3-4M7 17l3 1.5M14 6l3.3 4.5M14 12h3M14 18l3.3-4.5" />
+                </svg>
+              </div>
+              <h4>Model Training</h4>
+              <p>Trains a neural network health risk classifier in Keras and validates model performance.</p>
+            </div>
+
+            <div class="pipe5-arrow" aria-hidden="true">
+              <svg viewBox="0 0 36 24">
+                <line x1="2" y1="12" x2="26" y2="12" stroke="#786a59" stroke-width="2" />
+                <polygon points="24,7 34,12 24,17" fill="#786a59" />
+              </svg>
+            </div>
+
+            <div class="pipe5-node">
+              <div class="pipe5-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <rect x="8" y="8" width="8" height="8" rx="1.5" />
+                  <path d="M4 12h4M20 12h-4M12 4v4M12 20v-4" />
+                  <polyline points="6 10 8 12 6 14" />
+                  <polyline points="18 10 16 12 18 14" />
+                </svg>
+              </div>
+              <h4>Quantization</h4>
+              <p>Quantizes floating-point weights to integer precision to shrink footprint and optimize for MCUs.</p>
+            </div>
+
+            <div class="pipe5-arrow" aria-hidden="true">
+              <svg viewBox="0 0 36 24">
+                <line x1="2" y1="12" x2="26" y2="12" stroke="#786a59" stroke-width="2" />
+                <polygon points="24,7 34,12 24,17" fill="#786a59" />
+              </svg>
+            </div>
+
+            <div class="pipe5-node">
+              <div class="pipe5-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <polyline points="10 13 8 15 10 17" />
+                  <polyline points="14 13 16 15 14 17" />
+                </svg>
+              </div>
+              <h4>Conversion</h4>
+              <p>Converts the model into binary format and packages it as a C++ byte array ready for firmware.</p>
+            </div>
+
+            <div class="pipe5-arrow" aria-hidden="true">
+              <svg viewBox="0 0 36 24">
+                <line x1="2" y1="12" x2="26" y2="12" stroke="#786a59" stroke-width="2" />
+                <polygon points="24,7 34,12 24,17" fill="#786a59" />
+              </svg>
+            </div>
+
+            <div class="pipe5-node">
+              <div class="pipe5-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <rect x="6" y="6" width="12" height="12" rx="2" />
+                  <rect x="9.5" y="9.5" width="5" height="5" rx="0.5" />
+                  <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+                </svg>
+              </div>
+              <h4>Inference</h4>
+              <p>Executes real-time inference directly on the wearable via TFLite Micro to classify health risk levels.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 8: NEURAL ARCHITECTURE & EDGE INFERENCE ==================== -->
+      <section class="slide slide-light" data-slide="6" data-title="Neural Architecture & Edge Inference">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Neural Network Architecture &amp; Edge Inference</h2>
+            <p class="slide-desc">INT8-quantized TinyML MLP model optimized for the XIAO ESP32-S3 microcontroller.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-nn-split" data-anim="stagger">
+          <div class="stone-card nn-box">
+            <svg id="nnSvg" class="nn-svg" viewBox="0 0 580 320" preserveAspectRatio="xMidYMid meet"
+              aria-label="TinyML Neural Network Diagram"></svg>
+          </div>
+
+          <div class="nn-details">
+            <div class="detail-panel nn-specs-panel">
+              <h4>Model Specifications</h4>
+              <div class="nn-spec-list">
+                <div class="nn-spec-row">
+                  <span class="spec-k mono">Preprocessing</span>
+                  <span class="spec-v">Noise filtering, missing value handling, and outlier removal.</span>
+                </div>
+                <div class="nn-spec-row">
+                  <span class="spec-k mono">Normalization</span>
+                  <span class="spec-v">Z-score Standardization, <code class="mono">z = (x − μ) / σ</code></span>
+                </div>
+                <div class="nn-spec-row">
+                  <span class="spec-k mono">Model Size</span>
+                  <strong class="spec-v mono">3,104 Bytes (~3.03 KB)</strong>
+                </div>
+                <div class="nn-spec-row">
+                  <span class="spec-k mono">RAM Usage</span>
+                  <strong class="spec-v mono">4,096 Bytes (4 KB Tensor Arena)</strong>
+                </div>
+                <div class="nn-spec-row">
+                  <span class="spec-k mono">Inference Time</span>
+                  <strong class="spec-v mono">~1.2 ms</strong>
+                </div>
+                <div class="nn-spec-row">
+                  <span class="spec-k mono">Accuracy</span>
+                  <strong class="spec-v mono">99.97%</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 9: ACTIVITY RECOGNITION ALGORITHM ==================== -->
+      <section class="slide slide-light" data-slide="7" data-title="Activity Recognition Algorithm">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Activity Recognition Algorithm</h2>
+            <p class="slide-desc">Signal processing flowchart for 3-axis MPU6050 accelerometer data.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-act-diagram-grid" data-anim="stagger">
+          <div class="stone-card act-svg-box">
+            <svg class="act-flowchart-svg" viewBox="0 0 640 370" preserveAspectRatio="xMidYMid meet"
+              aria-label="Activity Recognition Algorithm Flowchart">
+              <defs>
+                <marker id="actArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                  <polygon points="0 0.5, 6.5 3.5, 0 6.5" fill="#4c4338" />
+                </marker>
+              </defs>
+
+              <!-- 1. MPU6050 Sensor Data -->
+              <rect x="175" y="8" width="180" height="34" rx="4" fill="#ffffff" stroke="#4c4338" stroke-width="1.4" />
+              <text x="265" y="29" text-anchor="middle" fill="#222222" font-size="12" font-weight="700"
+                font-family="Inter, sans-serif">MPU6050 Sensor Data</text>
+              <line x1="265" y1="42" x2="265" y2="60" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+
+              <!-- 2. High-pass Filter -->
+              <rect x="122" y="62" width="286" height="44" rx="4" fill="#ffffff" stroke="#4c4338" stroke-width="1.4" />
+              <text x="265" y="80" text-anchor="middle" fill="#222222" font-size="11.5" font-weight="700"
+                font-family="Inter, sans-serif">High-pass Filter</text>
+              <text x="265" y="96" text-anchor="middle" fill="#525252" font-size="10.5"
+                font-family="JetBrains Mono, monospace">y[n] = 0.97 * (y[n-1] + x[n] - x[n-1])</text>
+              <line x1="265" y1="106" x2="265" y2="122" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+
+              <!-- 3. Peak Detection -->
+              <ellipse cx="265" cy="145" rx="68" ry="21" fill="#e2ddd4" stroke="#786a59" stroke-width="1.6" />
+              <text x="265" y="142" text-anchor="middle" fill="#222222" font-size="11" font-weight="700"
+                font-family="Inter, sans-serif">Peak Detection</text>
+              <text x="265" y="156" text-anchor="middle" fill="#4c4338" font-size="10.5"
+                font-family="JetBrains Mono, monospace">(&gt; 0.55g)?</text>
+
+              <!-- 3L. Counting steps -->
+              <line x1="197" y1="145" x2="154" y2="145" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+              <text x="176" y="139" text-anchor="middle" fill="#525252" font-size="10"
+                font-family="Inter, sans-serif">Yes</text>
+              <rect x="16" y="127" width="136" height="36" rx="4" fill="#ffffff" stroke="#4c4338" stroke-width="1.4" />
+              <text x="84" y="149" text-anchor="middle" fill="#222222" font-size="11.5" font-weight="700"
+                font-family="Inter, sans-serif">Counting steps</text>
+
+              <!-- 3R. Update inactivity timer -->
+              <line x1="333" y1="145" x2="376" y2="145" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+              <text x="354" y="139" text-anchor="middle" fill="#525252" font-size="10"
+                font-family="Inter, sans-serif">No</text>
+              <rect x="378" y="127" width="186" height="36" rx="4" fill="#ffffff" stroke="#4c4338" stroke-width="1.4" />
+              <text x="471" y="149" text-anchor="middle" fill="#222222" font-size="11.5" font-weight="700"
+                font-family="Inter, sans-serif">Update inactivity timer</text>
+
+              <!-- Merge to Calculate Steps / Second -->
+              <polyline points="84,163 84,180 220,180 220,194" fill="none" stroke="#4c4338" stroke-width="1.4"
+                marker-end="url(#actArr)" />
+              <polyline points="471,163 471,180 310,180 310,194" fill="none" stroke="#4c4338" stroke-width="1.4"
+                marker-end="url(#actArr)" />
+
+              <!-- 4. Calculate Steps / Second -->
+              <rect x="165" y="196" width="200" height="36" rx="4" fill="#ffffff" stroke="#4c4338" stroke-width="1.4" />
+              <text x="265" y="218" text-anchor="middle" fill="#222222" font-size="11.5" font-weight="700"
+                font-family="Inter, sans-serif">Calculate Steps / Second</text>
+
+              <!-- Distribution lines -->
+              <line x1="265" y1="232" x2="265" y2="246" stroke="#4c4338" stroke-width="1.4" />
+              <line x1="71" y1="246" x2="526" y2="246" stroke="#4c4338" stroke-width="1.4" />
+              <line x1="71" y1="246" x2="71" y2="260" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+              <line x1="207" y1="246" x2="207" y2="260" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+              <line x1="343" y1="246" x2="343" y2="260" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+              <line x1="526" y1="246" x2="526" y2="255" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+
+              <!-- 5. Walk / Run / Rest / Sleep Condition -->
+              <rect x="12" y="262" width="118" height="42" rx="4" fill="#ffffff" stroke="#786a59" stroke-width="1.5" />
+              <text x="71" y="280" text-anchor="middle" fill="#222222" font-size="11.5" font-weight="700"
+                font-family="Inter, sans-serif">Walk</text>
+              <text x="71" y="295" text-anchor="middle" fill="#525252" font-size="10"
+                font-family="JetBrains Mono, monospace">(&lt; 2 steps/s)</text>
+
+              <rect x="148" y="262" width="118" height="42" rx="4" fill="#ffffff" stroke="#786a59" stroke-width="1.5" />
+              <text x="207" y="280" text-anchor="middle" fill="#222222" font-size="11.5" font-weight="700"
+                font-family="Inter, sans-serif">Run</text>
+              <text x="207" y="295" text-anchor="middle" fill="#525252" font-size="10"
+                font-family="JetBrains Mono, monospace">(&gt;= 2 steps/s)</text>
+
+              <rect x="284" y="262" width="118" height="42" rx="4" fill="#ffffff" stroke="#4c4338" stroke-width="1.4" />
+              <text x="343" y="280" text-anchor="middle" fill="#222222" font-size="11.5" font-weight="700"
+                font-family="Inter, sans-serif">Rest</text>
+              <text x="343" y="295" text-anchor="middle" fill="#525252" font-size="10"
+                font-family="JetBrains Mono, monospace">(0 steps/s)</text>
+
+              <ellipse cx="526" cy="283" rx="98" ry="26" fill="#e2ddd4" stroke="#786a59" stroke-width="1.6" />
+              <text x="526" y="279" text-anchor="middle" fill="#222222" font-size="10.5" font-weight="700"
+                font-family="Inter, sans-serif">Low Activity &gt; 5 min</text>
+              <text x="526" y="293" text-anchor="middle" fill="#4c4338" font-size="10.5"
+                font-family="Inter, sans-serif">&amp; Heart Rate &lt; 60 BPM?</text>
+
+              <!-- No -> Rest / Yes -> Sleep -->
+              <line x1="428" y1="283" x2="404" y2="283" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+              <text x="416" y="277" text-anchor="middle" fill="#525252" font-size="10"
+                font-family="Inter, sans-serif">No</text>
+
+              <line x1="526" y1="309" x2="526" y2="328" stroke="#4c4338" stroke-width="1.4" marker-end="url(#actArr)" />
+              <text x="536" y="322" fill="#525252" font-size="10" font-family="Inter, sans-serif">Yes</text>
+
+              <!-- 6. Sleep Detected -->
+              <rect x="446" y="330" width="160" height="34" rx="4" fill="#262626" stroke="#262626" stroke-width="1.4" />
+              <text x="526" y="351" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700"
+                font-family="Inter, sans-serif">Sleep Detected</text>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 10: BINARY PROTOCOL OPTIMIZATION ==================== -->
+      <section class="slide slide-light" data-slide="8" data-title="Protocol Optimization: JSON to Binary">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Protocol Optimization: JSON to Optimized Binary</h2>
+            <p class="slide-desc">Comparing biometric payload serialization over BLE GATT: fragmented JSON strings vs.
+              single-packet binary frames.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-proto-grid" data-anim="stagger">
+          <div class="proto-left">
+            <!-- Method 1: JSON String -->
+            <div class="proto-card proto-legacy">
+              <div class="proto-card-head">
+                <strong>1. JSON String Format</strong>
+                <span class="tag-outline mono">~120 bytes</span>
+              </div>
+
+              <pre class="json-pretty mono">{
+  "hr": 120,
+  "spo2": 98,
+  "steps": 6420,...
+}</pre>
+            </div>
+
+            <!-- Method 2: Optimized Binary -->
+            <div class="proto-card proto-optimized">
+              <div class="proto-card-head">
+                <strong>2. Optimized Binary Format</strong>
+                <span class="tag-solid mono">18 Bytes · −85% Size</span>
+              </div>
+
+              <div class="bin-packed mono">
+                <div class="bin-slot">
+                  <span class="slot-lbl">[hr]</span>
+                  <strong class="slot-bits">01111000</strong>
+                </div>
+                <div class="bin-slot">
+                  <span class="slot-lbl">[spo2]</span>
+                  <strong class="slot-bits">01100010</strong>
+                </div>
+                <div class="bin-slot bin-slot-wide">
+                  <span class="slot-lbl">[steps]</span>
+                  <strong class="slot-bits">00010100 00011001<br />00000000 00000000</strong>
+                </div>
+                <div class="bin-slot bin-slot-more">
+                  <span class="slot-lbl">[...]</span>
+                  <strong class="slot-bits">···</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stone-card benefits-box">
+            <h4>Strategic Benefits of Binary Protocol</h4>
+            <div class="benefit-list">
+              <div class="benefit-item">
+                <span class="ben-tag mono">−85% BANDWIDTH</span>
+                <strong>Fits in a Single BLE Packet</strong>
+                <p>Shrinks payload from ~120B to 18B, completely eliminating packet fragmentation and reassembly
+                  latency.</p>
+              </div>
+              <div class="benefit-item">
+                <span class="ben-tag mono">BATCH TRANSMISSION</span>
+                <strong>Batch 50 Samples per Send</strong>
+                <p>Groups <strong>50 samples</strong> and sends them in one burst instead of transmitting continuously,
+                  cutting BLE overhead.</p>
+              </div>
+              <div class="benefit-item">
+                <span class="ben-tag mono">ADAPTIVE SAMPLING · BATTERY SAVING</span>
+                <strong>Extended Wearable Battery Life</strong>
+                <p>Adjusts sensing and sending frequency based on user activity, significantly lowering power
+                  consumption.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 11: SOFTWARE ECOSYSTEM ==================== -->
+      <section class="slide slide-light" data-slide="9" data-title="Software Ecosystem Architecture">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Software Ecosystem Architecture</h2>
+            <p class="slide-desc">Seamless 4-tier data flow from the wearable device to mobile app, backend services,
+              and cloud database.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="pipe-diagram-wrap" data-anim="stagger">
+          <div class="pipe5-track pipe5-visual">
+            <div class="pipe5-node">
+              <div class="pipe5-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <rect x="6" y="6" width="12" height="12" rx="3" />
+                  <path d="M9 6V3.5A1.5 1.5 0 0 1 10.5 2h3A1.5 1.5 0 0 1 15 3.5V6" />
+                  <path d="M9 18v2.5A1.5 1.5 0 0 0 10.5 22h3a1.5 1.5 0 0 0 1.5-1.5V18" />
+                  <polyline points="8.5 12 10.5 12 11.5 9.5 13 14.5 14 12 15.5 12" />
+                </svg>
+              </div>
+              <h4>Edge Device</h4>
+              <span class="pipe5-sub mono">XIAO ESP32-S3 · C++</span>
+              <p>Captures biometric sensor signals, filters noise, runs on-device TinyML inference, and broadcasts via
+                BLE GATT.</p>
+            </div>
+
+            <div class="pipe5-arrow pipe5-arrow-lbl" aria-hidden="true">
+              <span class="arrow-proto mono">BLE 5.0</span>
+              <svg viewBox="0 0 36 24">
+                <line x1="2" y1="12" x2="26" y2="12" stroke="#786a59" stroke-width="2" />
+                <polygon points="24,7 34,12 24,17" fill="#786a59" />
+              </svg>
+            </div>
+
+            <div class="pipe5-node">
+              <div class="pipe5-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <rect x="6" y="2" width="12" height="20" rx="2.5" />
+                  <line x1="10" y1="5" x2="14" y2="5" />
+                  <circle cx="12" cy="18.5" r="0.8" fill="currentColor" />
+                </svg>
+              </div>
+              <h4>Mobile App</h4>
+              <span class="pipe5-sub mono">React Native · Expo</span>
+              <p>Connects directly via BLE, decodes binary frames, visualizes live metrics, and synchronizes with the
+                cloud.</p>
+            </div>
+
+            <div class="pipe5-arrow pipe5-arrow-lbl" aria-hidden="true">
+              <span class="arrow-proto mono">REST / WS</span>
+              <svg viewBox="0 0 36 24">
+                <line x1="2" y1="12" x2="26" y2="12" stroke="#786a59" stroke-width="2" />
+                <polygon points="24,7 34,12 24,17" fill="#786a59" />
+              </svg>
+            </div>
+
+            <div class="pipe5-node">
+              <div class="pipe5-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="6" rx="1.5" />
+                  <rect x="3" y="14" width="18" height="6" rx="1.5" />
+                  <circle cx="7" cy="7" r="0.8" fill="currentColor" />
+                  <circle cx="7" cy="17" r="0.8" fill="currentColor" />
+                  <line x1="11" y1="7" x2="17" y2="7" />
+                  <line x1="11" y1="17" x2="17" y2="17" />
+                </svg>
+              </div>
+              <h4>Backend</h4>
+              <span class="pipe5-sub mono">Spring Boot · Java 21</span>
+              <p>Ingests real-time telemetry via REST and WebSocket, authenticates JWT tokens, and orchestrates business
+                logic.</p>
+            </div>
+
+            <div class="pipe5-arrow pipe5-arrow-lbl" aria-hidden="true">
+              <span class="arrow-proto mono">JDBC</span>
+              <svg viewBox="0 0 36 24">
+                <line x1="2" y1="12" x2="26" y2="12" stroke="#786a59" stroke-width="2" />
+                <polygon points="24,7 34,12 24,17" fill="#786a59" />
+              </svg>
+            </div>
+
+            <div class="pipe5-node">
+              <div class="pipe5-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+                  <path d="M4 5.5v6.5c0 1.66 3.58 3 8 3s8-1.34 8-3V5.5" />
+                  <path d="M4 12v6.5c0 1.66 3.58 3 8 3s8-1.34 8-3V12" />
+                </svg>
+              </div>
+              <h4>Database</h4>
+              <span class="pipe5-sub mono">Supabase PostgreSQL</span>
+              <p>Persists user profiles, paired devices, and long-term health histories with strict per-account access
+                isolation.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 12: MOBILE APP (1/2) ==================== -->
+      <section class="slide slide-light" data-slide="10" data-title="Mobile App (1/2)">
+        <div class="slide-header slide-header-compact" data-anim="stagger">
+          <div>
+            <h2>Mobile App: Intuitive &amp; Cross-Platform (1/2)</h2>
+            <p class="slide-desc">Health overview, live heart rate &amp; SpO₂ measurement, workout tracking, and
+              time-series analytics charts.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="mobile-gallery-grid" data-anim="stagger">
+          <div class="mobile-gallery-item">
+            <img class="mobile-gallery-img" src="assets/view-app/Home.png" alt="Home Screen" decoding="async" />
+          </div>
+          <div class="mobile-gallery-item">
+            <img class="mobile-gallery-img" src="assets/view-app/Heart.png" alt="Heart Rate Screen" decoding="async" />
+          </div>
+          <div class="mobile-gallery-item">
+            <img class="mobile-gallery-img" src="assets/view-app/Sport.png" alt="Sport Screen" decoding="async" />
+          </div>
+          <div class="mobile-gallery-item">
+            <img class="mobile-gallery-img" src="assets/view-app/Statistics.png" alt="Statistics Screen"
+              decoding="async" />
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 13: MOBILE APP (2/2) ==================== -->
+      <section class="slide slide-light" data-slide="11" data-title="Mobile App (2/2)">
+        <div class="slide-header slide-header-compact" data-anim="stagger">
+          <div>
+            <h2>Mobile App (2/2)</h2>
+            <p class="slide-desc">Watch pairing management, notification sync, multi-language display customization, and
+              two-factor authentication (2FA).</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="mobile-gallery-grid" data-anim="stagger">
+          <div class="mobile-gallery-item">
+            <img class="mobile-gallery-img" src="assets/view-app/Setting-1.png" alt="Settings 1" decoding="async" />
+          </div>
+          <div class="mobile-gallery-item">
+            <img class="mobile-gallery-img" src="assets/view-app/Settings-2.png" alt="Settings 2" decoding="async" />
+          </div>
+          <div class="mobile-gallery-item">
+            <img class="mobile-gallery-img" src="assets/view-app/Settings-3.png" alt="Settings 3" decoding="async" />
+          </div>
+          <div class="mobile-gallery-item">
+            <img class="mobile-gallery-img" src="assets/view-app/Settings-4.png" alt="Settings 4" decoding="async" />
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 14: BACKEND & DATABASE ERD ==================== -->
+      <section class="slide slide-light" data-slide="12" data-title="Backend & Database (ERD)">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Backend &amp; Database (App ERD)</h2>
+            <p class="slide-desc">Normalized 4-table relational schema on Supabase PostgreSQL connected from Spring Boot
+              4 / Java 21.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-erd-split" data-anim="stagger">
+          <div class="stone-card erd-svg-box">
+            <svg class="erd-diagram-svg" viewBox="0 0 650 380" preserveAspectRatio="xMidYMid meet"
+              aria-label="ProWatch AI Database ERD Diagram">
+              <!-- Connectors -->
+              <!-- 1:1 auth.users -> profiles -->
+              <polyline points="98,190 98,46 220,46" fill="none" stroke="#4c4338" stroke-width="1.3" />
+              <line x1="92" y1="183" x2="104" y2="183" stroke="#4c4338" stroke-width="1.3" />
+              <line x1="92" y1="186" x2="104" y2="186" stroke="#4c4338" stroke-width="1.3" />
+              <line x1="213" y1="40" x2="213" y2="52" stroke="#4c4338" stroke-width="1.3" />
+              <line x1="216" y1="40" x2="216" y2="52" stroke="#4c4338" stroke-width="1.3" />
+              <text x="196" y="39" text-anchor="middle" fill="#4c4338" font-size="9.5" font-weight="600"
+                font-family="JetBrains Mono, monospace">1:1</text>
+
+              <!-- 1:N auth.users -> devices -->
+              <line x1="186" y1="232" x2="220" y2="232" stroke="#4c4338" stroke-width="1.3" />
+              <line x1="191" y1="227" x2="191" y2="237" stroke="#4c4338" stroke-width="1.3" />
+              <circle cx="209" cy="232" r="2.6" fill="#efede8" stroke="#4c4338" stroke-width="1.2" />
+              <polyline points="220,227 212,232 220,237" fill="none" stroke="#4c4338" stroke-width="1.2" />
+              <text x="202" y="222" text-anchor="middle" fill="#4c4338" font-size="9" font-weight="600"
+                font-family="JetBrains Mono, monospace">1:N</text>
+
+              <!-- 1:N devices -> health_records -->
+              <line x1="416" y1="248" x2="448" y2="248" stroke="#4c4338" stroke-width="1.3" />
+              <line x1="421" y1="243" x2="421" y2="253" stroke="#4c4338" stroke-width="1.3" />
+              <circle cx="437" cy="248" r="2.6" fill="#efede8" stroke="#4c4338" stroke-width="1.2" />
+              <polyline points="448,243 440,248 448,253" fill="none" stroke="#4c4338" stroke-width="1.2" />
+              <text x="431" y="238" text-anchor="middle" fill="#4c4338" font-size="9" font-weight="600"
+                font-family="JetBrains Mono, monospace">1:N</text>
+
+              <!-- 1:N auth.users -> health_records -->
+              <polyline points="98,272 98,342 448,342" fill="none" stroke="#4c4338" stroke-width="1.3" />
+              <line x1="92" y1="278" x2="104" y2="278" stroke="#4c4338" stroke-width="1.3" />
+              <circle cx="437" cy="342" r="2.6" fill="#efede8" stroke="#4c4338" stroke-width="1.2" />
+              <polyline points="448,337 440,342 448,347" fill="none" stroke="#4c4338" stroke-width="1.2" />
+              <text x="290" y="335" text-anchor="middle" fill="#4c4338" font-size="9.5" font-weight="600"
+                font-family="JetBrains Mono, monospace">1:N</text>
+
+              <!-- Entity 1: profiles -->
+              <g font-family="JetBrains Mono, monospace" font-size="8.5" fill="#222222">
+                <rect x="220" y="6" width="196" height="156" fill="#ffffff" stroke="#4c4338" stroke-width="1.2" />
+                <rect x="220" y="6" width="196" height="22" fill="#e2ddd4" stroke="#4c4338" stroke-width="1.2" />
+                <text x="318" y="20" text-anchor="middle" font-size="9.5" font-weight="700">profiles</text>
+                <text x="227" y="40" font-weight="700">● id</text><text x="409" y="40" text-anchor="end"
+                  fill="#525252">: UUID «PK, FK»</text>
+                <line x1="220" y1="45" x2="416" y2="45" stroke="#4c4338" stroke-width="0.9" />
+                <text x="227" y="57">full_name</text><text x="409" y="57" text-anchor="end" fill="#525252">: TEXT</text>
+                <text x="227" y="69">avatar_url</text><text x="409" y="69" text-anchor="end" fill="#525252">:
+                  TEXT</text>
+                <text x="227" y="81">gender</text><text x="409" y="81" text-anchor="end" fill="#525252">: TEXT</text>
+                <text x="227" y="93">date_of_birth</text><text x="409" y="93" text-anchor="end" fill="#525252">:
+                  DATE</text>
+                <text x="227" y="105">height</text><text x="409" y="105" text-anchor="end" fill="#525252">:
+                  NUMERIC(5,2)</text>
+                <text x="227" y="117">weight</text><text x="409" y="117" text-anchor="end" fill="#525252">:
+                  NUMERIC(5,2)</text>
+                <text x="227" y="129">bmi</text><text x="409" y="129" text-anchor="end" fill="#525252">:
+                  NUMERIC(4,1)</text>
+                <text x="227" y="141">notes</text><text x="409" y="141" text-anchor="end" fill="#525252">: TEXT</text>
+                <text x="227" y="153">updated_at</text><text x="409" y="153" text-anchor="end" fill="#525252">:
+                  TIMESTAMPTZ</text>
+              </g>
+
+              <!-- Entity 2: auth.users -->
+              <g font-family="JetBrains Mono, monospace" font-size="8.5" fill="#222222">
+                <rect x="10" y="190" width="176" height="82" fill="#ffffff" stroke="#4c4338" stroke-width="1.2" />
+                <rect x="10" y="190" width="176" height="22" fill="#e2ddd4" stroke="#4c4338" stroke-width="1.2" />
+                <text x="98" y="204" text-anchor="middle" font-size="9.5" font-weight="700">auth.users</text>
+                <text x="17" y="224" font-weight="700">● id</text><text x="179" y="224" text-anchor="end"
+                  fill="#525252">: UUID «PK»</text>
+                <line x1="10" y1="229" x2="186" y2="229" stroke="#4c4338" stroke-width="0.9" />
+                <text x="17" y="241">email</text><text x="179" y="241" text-anchor="end" fill="#525252">: TEXT</text>
+                <text x="17" y="253">raw_user_meta_data</text><text x="179" y="253" text-anchor="end" fill="#525252">:
+                  JSONB</text>
+                <text x="17" y="265">created_at</text><text x="179" y="265" text-anchor="end" fill="#525252">:
+                  TIMESTAMPTZ</text>
+              </g>
+
+              <!-- Entity 3: devices -->
+              <g font-family="JetBrains Mono, monospace" font-size="8.5" fill="#222222">
+                <rect x="220" y="176" width="196" height="128" fill="#ffffff" stroke="#4c4338" stroke-width="1.2" />
+                <rect x="220" y="176" width="196" height="22" fill="#e2ddd4" stroke="#4c4338" stroke-width="1.2" />
+                <text x="318" y="190" text-anchor="middle" font-size="9.5" font-weight="700">devices</text>
+                <text x="227" y="209" font-weight="700">● id</text><text x="409" y="209" text-anchor="end"
+                  fill="#525252">: BIGINT «PK»</text>
+                <text x="227" y="220"> device_id</text><text x="409" y="220" text-anchor="end" fill="#525252">: TEXT
+                  «UQ»</text>
+                <text x="227" y="231"> user_id</text><text x="409" y="231" text-anchor="end" fill="#525252">: UUID
+                  «FK»</text>
+                <line x1="220" y1="236" x2="416" y2="236" stroke="#4c4338" stroke-width="0.9" />
+                <text x="227" y="248">device_name</text><text x="409" y="248" text-anchor="end" fill="#525252">:
+                  TEXT</text>
+                <text x="227" y="259">model</text><text x="409" y="259" text-anchor="end" fill="#525252">: TEXT</text>
+                <text x="227" y="270">firmware_version</text><text x="409" y="270" text-anchor="end" fill="#525252">:
+                  TEXT</text>
+                <text x="227" y="281">battery_level</text><text x="409" y="281" text-anchor="end" fill="#525252">:
+                  SMALLINT</text>
+                <text x="227" y="292">last_heartbeat</text><text x="409" y="292" text-anchor="end" fill="#525252">:
+                  TIMESTAMPTZ</text>
+                <text x="227" y="301">updated_at</text><text x="409" y="301" text-anchor="end" fill="#525252">:
+                  TIMESTAMPTZ</text>
+              </g>
+
+              <!-- Entity 4: health_records -->
+              <g font-family="JetBrains Mono, monospace" font-size="8.5" fill="#222222">
+                <rect x="448" y="204" width="194" height="168" fill="#ffffff" stroke="#4c4338" stroke-width="1.2" />
+                <rect x="448" y="204" width="194" height="22" fill="#262626" stroke="#262626" stroke-width="1.2" />
+                <text x="545" y="218" text-anchor="middle" font-size="9.5" font-weight="700"
+                  fill="#ffffff">health_records</text>
+                <text x="455" y="237" font-weight="700">● id</text><text x="635" y="237" text-anchor="end"
+                  fill="#525252">: BIGINT «PK»</text>
+                <text x="455" y="248"> device_pk</text><text x="635" y="248" text-anchor="end" fill="#525252">: BIGINT
+                  «FK,UQ1»</text>
+                <text x="455" y="259"> user_id</text><text x="635" y="259" text-anchor="end" fill="#525252">: UUID
+                  «FK»</text>
+                <text x="455" y="270"> boot_id</text><text x="635" y="270" text-anchor="end" fill="#525252">: BIGINT
+                  «UQ1»</text>
+                <text x="455" y="281"> offline_seq</text><text x="635" y="281" text-anchor="end" fill="#525252">: BIGINT
+                  «UQ1»</text>
+                <line x1="448" y1="286" x2="642" y2="286" stroke="#4c4338" stroke-width="0.9" />
+                <text x="455" y="298">heart_rate</text><text x="635" y="298" text-anchor="end" fill="#525252">:
+                  SMALLINT</text>
+                <text x="455" y="310">spo2</text><text x="635" y="310" text-anchor="end" fill="#525252">:
+                  SMALLINT</text>
+                <text x="455" y="322">risk_score</text><text x="635" y="322" text-anchor="end" fill="#525252">:
+                  NUMERIC(4,2)</text>
+                <text x="455" y="334">risk_level</text><text x="635" y="334" text-anchor="end" fill="#525252">:
+                  TEXT</text>
+                <text x="455" y="346">recorded_at</text><text x="635" y="346" text-anchor="end" fill="#525252">:
+                  TIMESTAMPTZ</text>
+                <text x="455" y="358">created_at</text><text x="635" y="358" text-anchor="end" fill="#525252">:
+                  TIMESTAMPTZ</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="detail-panel erd-highlights">
+            <h4>Technical Highlight</h4>
+            <div class="hl-list">
+              <div class="hl-item">
+                <span class="spec-k mono">AUTHENTICATION · JWT</span>
+                <strong>Stateless JWT Authentication</strong>
+                <p>Verifies signed Access and Refresh Tokens across all REST &amp; WebSocket requests, isolating data
+                  strictly per user account.</p>
+              </div>
+              <div class="hl-item">
+                <span class="spec-k mono">MULTI-FACTOR · 2FA</span>
+                <strong>Two-Factor Authentication (TOTP 2FA)</strong>
+                <p>Adds a second verification layer with time-based one-time passwords, blocking unauthorized access
+                  even if credentials leak.</p>
+              </div>
+              <div class="hl-item">
+                <span class="spec-k mono">ENCRYPTION · AES-256</span>
+                <strong>AES-256 Encryption for Sensitive Data</strong>
+                <p>Applies AES-256 encryption to critical information including personal profiles, biometric records,
+                  and secret keys.</p>
+              </div>
+              <div class="hl-item">
+                <span class="spec-k mono">TRAFFIC CONTROL · RATE LIMITING</span>
+                <strong>API Rate Limiting</strong>
+                <p>Throttles request rates per IP and account to mitigate brute-force attacks, prevent spam, and keep
+                  backend services stable.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 15: AI EXPERIMENTAL BENCHMARKS ==================== -->
+      <section class="slide slide-light" data-slide="13" data-title="AI Experimental Benchmarks">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>AI Experimental Benchmarks: Accuracy &amp; Loss</h2>
+            <p class="slide-desc">Evaluated on an independent 6,481-sample test set (from 32,401 hybrid samples), the
+              model converges rapidly and passes the Quality Gate.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-ai-grid" data-anim="stagger">
+          <div class="stone-card chart-box">
+            <h4>Training &amp; Validation Accuracy (15 Epochs)</h4>
+            <div class="chart-holder"><canvas id="accChart"></canvas></div>
+          </div>
+
+          <div class="stone-card chart-box">
+            <h4>Training &amp; Validation Loss</h4>
+            <div class="chart-holder"><canvas id="lossChart"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 15: REAL-WORLD SYSTEM PERFORMANCE ==================== -->
+      <section class="slide slide-light" data-slide="14" data-title="Real-World System Performance">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Real-World Performance: Latency, Battery &amp; Stability</h2>
+            <p class="slide-desc">Validated for sustained operation on XIAO ESP32-S3 through end-to-end optimization
+              from MCU to Cloud.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="dark-goals-grid" data-anim="stagger">
+          <div class="dark-goal-card">
+            <div class="dark-pill-head mono">01 · LATENCY</div>
+            <div class="dark-big mono">1.2 ms</div>
+            <ul>
+              <li>TinyML INT8 inference executes in <strong>1.2 ms/sample</strong> (&gt;800 Hz).</li>
+              <li>MPU6050 IMU FIFO polling runs steadily at <strong>50 Hz</strong> (every 50 ms).</li>
+              <li>Risk alerts render immediately on ST7789 without waiting for Cloud RTT.</li>
+              <li>Event-driven BLE Notify pushes immediately when HR/SpO₂ changes.</li>
+            </ul>
+          </div>
+
+          <div class="dark-goal-card">
+            <div class="dark-pill-head mono">02 · BATTERY LIFE</div>
+            <div class="dark-big mono">~3.5 Hours</div>
+            <ul>
+              <li>Delivers around <strong>3.5 hours</strong> of continuous active monitoring.</li>
+              <li>ESP32-S3 CPU tuned to <strong>160 MHz</strong> (80 MHz optimized for BLE).</li>
+              <li>PWM backlight with <strong>10s auto-sleep</strong> &amp; Raise-to-Wake gesture.</li>
+              <li>Optimized binary BLE + batch sending reduce power draw.</li>
+            </ul>
+          </div>
+
+          <div class="dark-goal-card">
+            <div class="dark-pill-head mono">03 · STABILITY</div>
+            <div class="dark-big mono">Stable Run</div>
+            <ul>
+              <li>Runs steadily during continuous sensor reading &amp; BLE sync.</li>
+              <li>Signal filtering keeps heart rate and motion readings smooth.</li>
+              <li>Auto-recovery prevents sensor buffer overflow or stuck touch input.</li>
+              <li>Reliable offline buffering keeps data safe until reconnection.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="dark-bottom-bar" data-anim="stagger">
+          <strong>Operational Summary:</strong> Achieves an optimal balance between real-time responsiveness (1.2 ms),
+          wearable power efficiency, and continuous clinical-grade reliability.
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 17: CONTRIBUTIONS & ROADMAP ==================== -->
+      <section class="slide slide-light" data-slide="15" data-title="Contributions & Future Roadmap">
+        <div class="slide-header" data-anim="stagger">
+          <div>
+            <h2>Core Contributions &amp; Future Roadmap</h2>
+            <p class="slide-desc">Summary of completed technical contributions and the roadmap for expanding the
+              ProWatch AI ecosystem.</p>
+          </div>
+          <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+        </div>
+
+        <div class="tpl-finale-grid" data-anim="stagger">
+          <div class="bcg-quadrant-wrap">
+            <h3 class="subhead">Contributions — 3 Core Pillars</h3>
+            <div class="finale-list">
+              <div class="future-item contrib-item">
+                <span class="f-tag f-tag-soft mono">1</span>
+                <div>
+                  <strong>End-to-End Platform</strong>
+                  <p>From ESP32-S3 firmware to Mobile BLE, Spring Boot 4, Supabase, and Next.js 3D.</p>
+                </div>
+              </div>
+              <div class="future-item contrib-item">
+                <span class="f-tag f-tag-soft mono">2</span>
+                <div>
+                  <strong>On-Device TinyML</strong>
+                  <p>3,104-byte INT8 model, 1.2 ms inference latency with 99.97% Test Accuracy.</p>
+                </div>
+              </div>
+              <div class="future-item contrib-item">
+                <span class="f-tag f-tag-soft mono">3</span>
+                <div>
+                  <strong>8B Binary &amp; 50Hz IMU</strong>
+                  <p>~89% BLE payload reduction; accurate Walk, Run, Rest, and Sleep detection.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pest-roadmap-wrap">
+            <h3 class="subhead">Future Work — Next Milestones</h3>
+            <div class="finale-list">
+              <div class="future-item">
+                <span class="f-tag mono">1</span>
+                <div>
+                  <strong>BLE OTA Model &amp; Firmware Updates</strong>
+                  <p>Flash <code>.tflite</code> models directly to LittleFS/NVS partitions without a USB cable.</p>
+                </div>
+              </div>
+              <div class="future-item">
+                <span class="f-tag mono">2</span>
+                <div>
+                  <strong>Expanded Sensors &amp; TinyLSTM / 1D-CNN</strong>
+                  <p>Add skin temperature (MAX30205), ECG, and time-series fall-detection models.</p>
+                </div>
+              </div>
+              <div class="future-item">
+                <span class="f-tag mono">3</span>
+                <div>
+                  <strong>Custom PCB &amp; Multi-Day Deep Sleep</strong>
+                  <p>Design a 4-layer wearable PCB, ADC battery monitor, and IP68 waterproof enclosure.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 17: DEMO ==================== -->
+      <section class="slide slide-light slide-center-hero" data-slide="16" data-title="Demo">
+        <h1 class="center-hero-word">DEMO</h1>
+      </section>
+
+      <!-- ==================== SLIDE 18: THANK YOU ==================== -->
+      <section class="slide slide-light slide-closing" data-slide="17" data-title="Thank You">
+        <div class="closing-main">
+          <header class="closing-topbar">
+            <span class="closing-brand mono">PROWATCH AI · FINAL DEFENSE</span>
+            <img class="slide-header-logo" src="assets/btec-pearson-logo.png" alt="BTEC FPT &amp; Pearson" />
+          </header>
+
+          <div class="closing-center">
+            <svg class="closing-ecg" viewBox="0 0 360 54" fill="none" aria-hidden="true">
+              <path class="closing-ecg-path"
+                d="M2 30 H112 L126 30 L136 18 L146 42 L158 6 L170 48 L180 24 L190 30 H248 L260 30 L268 22 L276 38 L286 14 L295 40 L303 30 H358"
+                stroke="#786a59" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <h1 class="center-hero-word">THANK YOU</h1>
+          </div>
+
+          <footer class="closing-meta">
+            <div class="closing-meta-col">
+              <span class="closing-lbl mono">PRESENTED BY</span>
+              <strong>Le Huu Dan</strong>
+            </div>
+            <div class="closing-meta-col">
+              <span class="closing-lbl mono">INSTITUTION</span>
+              <strong>BTEC FPT College International</strong>
+            </div>
+            <div class="closing-meta-col">
+              <span class="closing-lbl mono">LIVE DASHBOARD</span>
+              <strong class="mono">prowatch-dashboard.vercel.app</strong>
+            </div>
+          </footer>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Minimal Editorial HUD -->
+  <footer class="hud-footer">
+    <div class="hud-left">
+      <button id="btnGrid" class="hud-btn" title="Overview 18 slides (G)" aria-label="Slide overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7" />
+          <rect x="14" y="3" width="7" height="7" />
+          <rect x="3" y="14" width="7" height="7" />
+          <rect x="14" y="14" width="7" height="7" />
+        </svg>
+      </button>
+      <span id="slideCaption" class="hud-caption">Cover — ProWatch AI</span>
+    </div>
+
+    <div class="hud-center">
+      <button id="btnPrev" class="hud-btn" title="Previous slide (←)" aria-label="Previous slide">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+      </button>
+      <span id="slideCounter" class="hud-counter mono">01 / 18</span>
+      <button id="btnNext" class="hud-btn" title="Next slide (→ / Space)" aria-label="Next slide">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="hud-right">
+      <button id="btnScriptPanel" class="hud-btn hud-btn-pill" title="Write / Edit Script (S)"
+        aria-label="Write or edit presentation script">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="8" y1="13" x2="16" y2="13" />
+          <line x1="8" y1="17" x2="13" y2="17" />
+        </svg>
+        <span>Script</span>
+      </button>
+      <button id="btnPresentTv" class="hud-btn hud-btn-pill hud-btn-present"
+        title="Present on TV — slides only, opens laptop script window (N)"
+        aria-label="Present slides on TV and open script window">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="4" width="20" height="14" rx="2" />
+          <polygon points="10 8 15 11 10 14 10 8" fill="currentColor" stroke="none" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="18" x2="12" y2="21" />
+        </svg>
+        <span>Present</span>
+      </button>
+      <a id="btnLangSwitch" class="hud-btn hud-btn-pill mono" href="index.html" title="Chuyển sang Tiếng Việt"
+        aria-label="Switch to Vietnamese">
+        <span>VI</span>
+      </a>
+      <button id="btnExportPdf" class="hud-btn hud-btn-pill" title="Export high-resolution PDF (P)"
+        aria-label="Export high-resolution PDF">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <path d="M12 18v-6" />
+          <polyline points="9 15 12 18 15 15" />
+        </svg>
+        <span>Export PDF</span>
+      </button>
+      <button id="btnFullscreen" class="hud-btn" title="Fullscreen (F)" aria-label="Fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Overview Grid Modal -->
+  <div id="overviewModal" class="overview-modal" aria-hidden="true">
+    <div class="overview-header">
+      <h3>All 18 Slides — ProWatch AI</h3>
+      <button id="btnCloseGrid" class="hud-btn" aria-label="Close overview">✕</button>
+    </div>
+    <div id="overviewGrid" class="overview-grid"></div>
+  </div>
+
+  <!-- Collapsible Script Drawer (English Preparation & Single-Screen Prompter) -->
+  <aside id="scriptDrawer" class="script-drawer" aria-hidden="true" aria-label="Presentation script panel">
+    <div class="script-drawer-head">
+      <div class="script-drawer-meta">
+        <span id="scriptDrawerCounter" class="script-drawer-badge mono">SCRIPT · 01 / 18</span>
+        <h3 id="scriptDrawerTitle" class="script-drawer-title">Cover — ProWatch AI</h3>
+      </div>
+      <div class="script-drawer-head-actions">
+        <button id="btnScriptMode" class="hud-btn hud-btn-pill"
+          title="Switch between Write and Read Preview">Preview</button>
+        <button id="btnCloseScript" class="hud-btn" title="Close script panel (Esc / S)"
+          aria-label="Close script panel">✕</button>
+      </div>
+    </div>
+
+    <div class="script-drawer-body">
+      <textarea id="scriptDrawerTextarea" class="script-drawer-textarea"
+        placeholder="Type or paste your English script for this slide...&#10;&#10;Tip: Put stage cues in [brackets] on their own line, or **bold** key words."></textarea>
+      <div id="scriptDrawerPreview" class="script-drawer-preview" hidden></div>
+    </div>
+
+    <div class="script-drawer-foot">
+      <div class="script-drawer-foot-left">
+        <span id="scriptDrawerStatus" class="script-drawer-status mono">Auto-saved</span>
+        <button id="btnScriptSample" class="script-link-btn" title="Load sample English script for this slide">Load
+          Sample</button>
+        <button id="btnScriptClear" class="script-link-btn" title="Clear script for this slide">Clear</button>
+      </div>
+      <button id="btnDrawerPresent" class="hud-btn hud-btn-pill hud-btn-present"
+        title="Hide script on slides for TV and open Laptop Script Window">
+        <span>Present (TV)</span>
+      </button>
+    </div>
+  </aside>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/modern-screenshot@4.6.0/dist/index.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="assets/offline-assets.js" async></script>
+  <script src="script-en-data.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>

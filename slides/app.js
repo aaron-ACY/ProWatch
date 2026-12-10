@@ -18,6 +18,38 @@
   const overviewModal = document.getElementById("overviewModal");
   const overviewGrid = document.getElementById("overviewGrid");
 
+  const stageEl = document.getElementById("deck");
+  const slideFrameEl = document.querySelector(".slide-frame");
+  const BASE_SLIDE_W = 1180;
+  const BASE_SLIDE_H = 664;
+  const supportsCssZoom = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("zoom", "1.5");
+
+  function fitSlideFrame() {
+    if (!stageEl || !slideFrameEl) return;
+    const style = window.getComputedStyle(stageEl);
+    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+    const availW = Math.max(120, stageEl.clientWidth - padX);
+    const availH = Math.max(120, stageEl.clientHeight - padY);
+    const scale = Math.min(availW / BASE_SLIDE_W, availH / BASE_SLIDE_H);
+    if (supportsCssZoom) {
+      slideFrameEl.style.zoom = scale.toFixed(4);
+      slideFrameEl.style.transform = "";
+    } else {
+      slideFrameEl.style.zoom = "";
+      slideFrameEl.style.transform = `scale(${scale.toFixed(4)})`;
+    }
+    const isFsTv = Boolean(document.fullscreenElement) && document.body.classList.contains("tv-present-mode");
+    slideFrameEl.style.boxShadow = isFsTv ? "none" : "";
+  }
+
+  fitSlideFrame();
+  window.addEventListener("resize", fitSlideFrame);
+  document.addEventListener("fullscreenchange", () => requestAnimationFrame(fitSlideFrame));
+  if (typeof ResizeObserver !== "undefined" && stageEl) {
+    new ResizeObserver(fitSlideFrame).observe(stageEl);
+  }
+
   const hasGsap = typeof window.gsap !== "undefined";
   const hasChart = typeof window.Chart !== "undefined";
   const hasWaapi = typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
@@ -373,7 +405,7 @@
     const hwBox = slideEl.querySelector(".hw-img-box");
     if (hwBox) {
       waapiReveal(hwBox, "translate3d(0, 12px, 0)", 340, 0, t0);
-      waapiReveal(slideEl.querySelector(".hw-summary-panel"), "translate3d(12px, 0, 0)", 340, 0, t0 + 45);
+      waapiReveal(slideEl.querySelectorAll(".hw-photo-slot"), "translate3d(12px, 0, 0)", 340, 50, t0 + 45);
       return;
     }
 
@@ -438,14 +470,49 @@
       return;
     }
 
-    // 17. Finale Slide (Contributions + Roadmap)
+    // 16. Finale Slide (Contributions + Roadmap)
     if (slideEl.querySelector(".tpl-finale-grid")) {
       waapiReveal(slideEl.querySelector(".bcg-quadrant-wrap"), "translate3d(-12px, 0, 0)", 340, 0, t0);
       waapiReveal(slideEl.querySelector(".pest-roadmap-wrap"), "translate3d(12px, 0, 0)", 340, 0, t0 + 45);
+      return;
+    }
+
+    // 17 & 18. Demo & Closing Thank You Slides
+    if (slideEl.classList.contains("slide-center-hero") || slideEl.classList.contains("slide-closing")) {
+      const wordEl = slideEl.querySelector(".center-hero-word");
+      if (wordEl) {
+        if (!wordEl.dataset.splitDone) {
+          const raw = wordEl.textContent.trim();
+          wordEl.textContent = "";
+          if (raw.toUpperCase() === "DEMO") {
+            wordEl.classList.add("is-demo-word");
+          }
+          for (const ch of raw) {
+            const span = document.createElement("span");
+            span.className = "hero-char";
+            span.textContent = ch === " " ? "\u00A0" : ch;
+            wordEl.appendChild(span);
+          }
+          wordEl.dataset.splitDone = "1";
+        }
+        const chars = wordEl.querySelectorAll(".hero-char");
+        waapiReveal(chars, "translate3d(0, 28px, 0) scale(0.9)", 460, 42, t0 + 30);
+      }
+
+      const topbarEl = slideEl.querySelector(".closing-topbar");
+      const subEl = slideEl.querySelector(".closing-sub");
+      const metaEl = slideEl.querySelector(".closing-meta");
+      const stripEl = slideEl.querySelector(".closing-strip");
+      if (topbarEl) waapiReveal(topbarEl, "translate3d(0, -10px, 0)", 320, 0, t0);
+      if (subEl) waapiReveal(subEl, "translate3d(0, 14px, 0)", 380, 0, t0 + 280);
+      if (metaEl) waapiReveal(metaEl, "translate3d(0, 12px, 0)", 360, 0, t0 + 360);
+      if (stripEl) waapiReveal(stripEl, "translate3d(18px, 0, 0)", 360, 0, t0 + 50);
     }
   }
 
-  function goToSlide(idx) {
+  let onSlideChangedHook = null;
+
+  function goToSlide(idx, opts = {}) {
     const target = Math.max(0, Math.min(totalSlides - 1, idx));
     if (hasInitializedFirstSlide && target === currentIdx) return;
 
@@ -540,6 +607,10 @@
         if (currentIdx === aiChartSlideIdx) initAiCharts(false);
       }, 160);
     }
+
+    if (typeof onSlideChangedHook === "function") {
+      onSlideChangedHook(currentIdx, Boolean(opts.fromSync));
+    }
   }
 
   btnPrev.addEventListener("click", () => goToSlide(currentIdx - 1));
@@ -562,11 +633,133 @@
     }
   });
 
+  // ==================== KEYBOARD SHORTCUTS MODAL (`) ====================
+  let shortcutsModal = null;
+  function ensureShortcutsModal() {
+    if (shortcutsModal) return shortcutsModal;
+    const isEnDoc = document.documentElement.lang === "en";
+    const rows = isEnDoc
+      ? [
+          [["→", "Space"], "Next slide"],
+          [["←"], "Previous slide"],
+          [["Home", "End"], "First / Last slide"],
+          [["S"], "Open / Close Script editor"],
+          [["N"], "Present on TV (slides only + Laptop Script)"],
+          [["Shift", "S"], "Exit TV mode & reopen Script"],
+          [["F"], "Toggle Fullscreen"],
+          [["G"], "Slide overview grid"],
+          [["P"], "Export PDF"],
+          [["`"], "Show / Hide shortcuts"],
+        ]
+      : [
+          [["→", "Space"], "Slide tiếp theo"],
+          [["←"], "Slide trước"],
+          [["Home", "End"], "Về slide đầu / cuối"],
+          [["F"], "Bật / tắt toàn màn hình"],
+          [["G"], "Xem lưới tổng quan các slide"],
+          [["P"], "Xuất file PDF"],
+          [["`"], "Hiện / ẩn bảng phím tắt"],
+        ];
+
+    const modal = document.createElement("div");
+    modal.id = "shortcutsModal";
+    modal.className = "shortcuts-modal";
+    modal.setAttribute("aria-hidden", "true");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-label", isEnDoc ? "Keyboard Shortcuts" : "Phím tắt");
+
+    const listHtml = rows
+      .map(
+        ([keys, desc]) =>
+          `<div class="shortcut-row"><span>${desc}</span><span class="shortcut-keys">${keys
+            .map((k) => `<kbd>${k}</kbd>`)
+            .join("")}</span></div>`
+      )
+      .join("");
+
+    modal.innerHTML = `<div class="shortcuts-card">
+      <div class="shortcuts-head">
+        <h3>${isEnDoc ? "Keyboard Shortcuts" : "Phím tắt thuyết trình"}</h3>
+        <button type="button" class="hud-btn" data-close-shortcuts aria-label="Close">✕</button>
+      </div>
+      <div class="shortcuts-list">${listHtml}</div>
+      <div class="shortcuts-foot mono">${isEnDoc ? "Press ` or Esc to close" : "Nhấn ` hoặc Esc để đóng"}</div>
+    </div>`;
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal || e.target.closest("[data-close-shortcuts]")) {
+        closeShortcutsModal();
+      }
+    });
+    document.body.appendChild(modal);
+    shortcutsModal = modal;
+    return modal;
+  }
+
+  function openShortcutsModal() {
+    const m = ensureShortcutsModal();
+    m.classList.add("open");
+    m.setAttribute("aria-hidden", "false");
+  }
+
+  function closeShortcutsModal() {
+    if (!shortcutsModal) return;
+    shortcutsModal.classList.remove("open");
+    shortcutsModal.setAttribute("aria-hidden", "true");
+  }
+
+  function toggleShortcutsModal() {
+    if (shortcutsModal && shortcutsModal.classList.contains("open")) {
+      closeShortcutsModal();
+    } else {
+      openShortcutsModal();
+    }
+  }
+
   document.addEventListener("keydown", (e) => {
+    const activeEl = document.activeElement;
+    const isTyping =
+      activeEl &&
+      (activeEl.tagName === "TEXTAREA" || activeEl.tagName === "INPUT" || activeEl.isContentEditable);
+
+    if (isTyping) {
+      if (e.key === "Escape") {
+        activeEl.blur();
+        if (typeof window.__closeScriptDrawer === "function") {
+          window.__closeScriptDrawer();
+        }
+      }
+      return;
+    }
+
+    const isBacktick = (e.key === "`" || e.code === "Backquote") && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (shortcutsModal && shortcutsModal.classList.contains("open")) {
+      if (e.key === "Escape" || isBacktick) {
+        e.preventDefault();
+        closeShortcutsModal();
+      }
+      return;
+    }
+
+    if (isBacktick) {
+      e.preventDefault();
+      toggleShortcutsModal();
+      return;
+    }
+
     if (overviewModal.classList.contains("open")) {
       if (e.key === "Escape" || e.key.toLowerCase() === "g") closeOverview();
       return;
     }
+
+    if (e.key === "Escape" && document.body.classList.contains("script-open")) {
+      if (typeof window.__closeScriptDrawer === "function") {
+        e.preventDefault();
+        window.__closeScriptDrawer();
+      }
+      return;
+    }
+
     if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
       if (document.activeElement?.tagName !== "BUTTON") {
         e.preventDefault();
@@ -586,14 +779,19 @@
     } else if (e.key.toLowerCase() === "p" && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       exportToPdf();
+    } else if (typeof window.__handleScriptKey === "function" && window.__handleScriptKey(e)) {
+      return;
     }
   });
 
   let touchStartX = 0;
+  let touchStartedInDrawer = false;
   document.addEventListener("touchstart", (e) => {
+    touchStartedInDrawer = Boolean(e.target && e.target.closest && e.target.closest("#scriptDrawer"));
     touchStartX = e.changedTouches[0].screenX;
   }, { passive: true });
   document.addEventListener("touchend", (e) => {
+    if (touchStartedInDrawer) return;
     const dx = e.changedTouches[0].screenX - touchStartX;
     if (Math.abs(dx) > 55) {
       goToSlide(dx < 0 ? currentIdx + 1 : currentIdx - 1);
@@ -983,12 +1181,61 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
+  const isEn = document.documentElement.lang === "en";
+  const btnLangSwitch = document.getElementById("btnLangSwitch");
+
+  let pdfOverlayEl = null;
+  function ensurePdfOverlay() {
+    if (pdfOverlayEl) return pdfOverlayEl;
+    const el = document.createElement("div");
+    el.id = "pdfExportOverlay";
+    el.className = "pdf-export-overlay";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.innerHTML = `<div class="pdf-export-card">
+      <div class="pdf-export-top">
+        <div class="pdf-export-icon">
+          <div class="pdf-spinner"></div>
+          <svg class="pdf-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 13l4.5 4.5L19 7.5" />
+          </svg>
+        </div>
+        <div class="pdf-export-titles">
+          <div id="pdfOverlayTitle" class="pdf-export-title"></div>
+          <div id="pdfOverlaySub" class="pdf-export-sub"></div>
+        </div>
+      </div>
+      <div class="pdf-export-progress-row">
+        <div class="pdf-export-bar"><div id="pdfOverlayFill" class="pdf-export-bar-fill"></div></div>
+        <span id="pdfOverlayPct" class="pdf-export-pct mono">0%</span>
+      </div>
+    </div>`;
+    document.body.appendChild(el);
+    pdfOverlayEl = el;
+    return el;
+  }
+
+  function setPdfOverlayState({ open, done = false, title = "", sub = "", pct = 0 }) {
+    const el = ensurePdfOverlay();
+    el.classList.toggle("open", Boolean(open));
+    el.classList.toggle("is-done", Boolean(done));
+    const titleEl = el.querySelector("#pdfOverlayTitle");
+    const subEl = el.querySelector("#pdfOverlaySub");
+    const fillEl = el.querySelector("#pdfOverlayFill");
+    const pctEl = el.querySelector("#pdfOverlayPct");
+    if (titleEl && title) titleEl.textContent = title;
+    if (subEl) subEl.textContent = sub;
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (fillEl) fillEl.style.width = `${clamped}%`;
+    if (pctEl) pctEl.textContent = `${clamped}%`;
+  }
+
   async function exportToPdf() {
     if (!btnExportPdf || btnExportPdf.disabled) return;
     const labelEl = btnExportPdf.querySelector("span");
     const prevLabel = labelEl ? labelEl.textContent : "";
     btnExportPdf.disabled = true;
-    if (labelEl) labelEl.textContent = "Đang chuẩn bị...";
+    if (labelEl) labelEl.textContent = isEn ? "Preparing..." : "Đang chuẩn bị...";
 
     const canDirectExport =
       typeof window.modernScreenshot?.domToCanvas === "function" &&
@@ -1008,8 +1255,17 @@
     const wasOnNN = currentIdx === nnSlideIdx;
     let restoreImages = () => {};
     let restoreStyles = () => {};
+    let exportCompleted = false;
     try {
       closeOverview(true);
+      setPdfOverlayState({
+        open: true,
+        done: false,
+        title: isEn ? "Exporting PDF..." : "Đang xuất file PDF...",
+        sub: isEn ? "Preparing slides and fonts..." : "Đang chuẩn bị slide và phông chữ...",
+        pct: 4,
+      });
+
       resetAllSlidesForStaticCapture();
       drawPpgFrame(false);
 
@@ -1035,9 +1291,19 @@
 
       for (let i = 0; i < slides.length; i++) {
         const slideEl = slides[i];
+        const slideTitle = slideEl.getAttribute("data-title") || `Slide ${i + 1}`;
+        const pct = Math.round(8 + ((i + 1) / totalSlides) * 86);
         if (labelEl) {
-          labelEl.textContent = `Xuất ${String(i + 1).padStart(2, "0")}/${String(totalSlides).padStart(2, "0")}...`;
+          const prefix = isEn ? "Export" : "Xuất";
+          labelEl.textContent = `${prefix} ${String(i + 1).padStart(2, "0")}/${String(totalSlides).padStart(2, "0")}...`;
         }
+        setPdfOverlayState({
+          open: true,
+          done: false,
+          title: isEn ? "Exporting PDF..." : "Đang xuất file PDF...",
+          sub: `${isEn ? "Rendering" : "Đang xử lý"} ${String(i + 1).padStart(2, "0")}/${String(totalSlides).padStart(2, "0")} · ${slideTitle}`,
+          pct,
+        });
 
         const wasActive = slideEl.classList.contains("active");
         slideEl.classList.add("pdf-capture-target");
@@ -1073,14 +1339,38 @@
         doc.addImage(imgData, "JPEG", 0, 0, PDF_W, PDF_H, undefined, "FAST");
       }
 
+      const fileName = isEn ? "ProWatch-AI-Presentation-EN.pdf" : "ProWatch-AI-Presentation.pdf";
+      setPdfOverlayState({
+        open: true,
+        done: false,
+        title: isEn ? "Finalizing PDF..." : "Đang đóng gói file PDF...",
+        sub: fileName,
+        pct: 97,
+      });
+
       const pdfBlob = doc.output("blob");
-      triggerBlobDownload(pdfBlob, "ProWatch-AI-Presentation.pdf");
+      triggerBlobDownload(pdfBlob, fileName);
+      exportCompleted = true;
+
+      setPdfOverlayState({
+        open: true,
+        done: true,
+        title: isEn ? "PDF Export Complete!" : "Xuất PDF thành công!",
+        sub: fileName,
+        pct: 100,
+      });
+      await new Promise((r) => setTimeout(r, 1150));
+      setPdfOverlayState({ open: false, done: false, pct: 0 });
     } catch (err) {
       console.warn("Direct PDF export fallback to print dialog:", err);
+      setPdfOverlayState({ open: false, done: false, pct: 0 });
       slides.forEach((s) => s.classList.remove("pdf-capture-target"));
       await prepareForPrint();
       window.print();
     } finally {
+      if (!exportCompleted) {
+        setPdfOverlayState({ open: false, done: false, pct: 0 });
+      }
       restoreImages();
       restoreStyles();
       if (wasOnNN || slides[currentIdx]) resumeAmbientForCurrentSlide();
@@ -1101,8 +1391,242 @@
   if (btnExportPdf) {
     btnExportPdf.addEventListener("click", exportToPdf);
   }
+  if (btnLangSwitch) {
+    btnLangSwitch.addEventListener("click", () => {
+      const baseHref = btnLangSwitch.getAttribute("href").split("#")[0];
+      btnLangSwitch.setAttribute("href", `${baseHref}#slide-${currentIdx + 1}`);
+    });
+  }
   window.addEventListener("beforeprint", prepareForPrintSync);
   window.addEventListener("afterprint", resumeAmbientForCurrentSlide);
+
+  // ==================== ENGLISH PRESENTER & SCRIPT PROMPTER ====================
+  const scriptDrawer = document.getElementById("scriptDrawer");
+  const btnScriptPanel = document.getElementById("btnScriptPanel");
+  const btnPresentTv = document.getElementById("btnPresentTv");
+  const scriptStore = window.__PROWATCH_SCRIPT_STORE;
+
+  if (isEn && scriptDrawer && scriptStore) {
+    const scriptDrawerCounter = document.getElementById("scriptDrawerCounter");
+    const scriptDrawerTitle = document.getElementById("scriptDrawerTitle");
+    const scriptDrawerTextarea = document.getElementById("scriptDrawerTextarea");
+    const scriptDrawerPreview = document.getElementById("scriptDrawerPreview");
+    const scriptDrawerStatus = document.getElementById("scriptDrawerStatus");
+    const btnScriptMode = document.getElementById("btnScriptMode");
+    const btnCloseScript = document.getElementById("btnCloseScript");
+    const btnScriptSample = document.getElementById("btnScriptSample");
+    const btnScriptClear = document.getElementById("btnScriptClear");
+    const btnDrawerPresent = document.getElementById("btnDrawerPresent");
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const lockedTvStage = urlParams.get("tv") === "1";
+    let isPreviewMode = false;
+    let presenterWin = null;
+    const presenterChannel =
+      typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(scriptStore.CHANNEL_NAME) : null;
+
+    if (lockedTvStage) {
+      document.body.classList.add("tv-present-mode");
+    }
+
+    function sendPresenterMsg(msg) {
+      if (presenterWin && !presenterWin.closed) {
+        try {
+          presenterWin.postMessage(msg, "*");
+        } catch (_) {}
+      }
+      if (window.opener && !window.opener.closed) {
+        try {
+          window.opener.postMessage(msg, "*");
+        } catch (_) {}
+      }
+      if (presenterChannel) {
+        try {
+          presenterChannel.postMessage(msg);
+        } catch (_) {}
+      }
+      if (msg.type === "PROWATCH_SLIDE_SYNC") {
+        scriptStore.safeStorageSet(
+          scriptStore.SYNC_STORAGE_KEY,
+          JSON.stringify({ index: msg.index, ts: Date.now() })
+        );
+      }
+    }
+
+    function renderScriptDrawerContent() {
+      const slideNum = String(currentIdx + 1).padStart(2, "0");
+      const totalStr = String(totalSlides).padStart(2, "0");
+      const title = slides[currentIdx]?.getAttribute("data-title") || `Slide ${currentIdx + 1}`;
+      scriptDrawerCounter.textContent = `SCRIPT · ${slideNum} / ${totalStr}`;
+      scriptDrawerTitle.textContent = title;
+
+      const rawText = scriptStore.getUserScript(currentIdx);
+      if (scriptDrawerTextarea.value !== rawText) {
+        scriptDrawerTextarea.value = rawText;
+      }
+      scriptStore.renderScriptToElement(
+        scriptDrawerPreview,
+        rawText,
+        "No script entered for this slide yet. Switch to Edit to write or paste your own script."
+      );
+    }
+
+    function openScriptDrawer() {
+      if (document.body.classList.contains("tv-present-mode")) return;
+      renderScriptDrawerContent();
+      scriptDrawer.classList.add("open");
+      scriptDrawer.setAttribute("aria-hidden", "false");
+      document.body.classList.add("script-open");
+      if (btnScriptPanel) btnScriptPanel.classList.add("is-active");
+      requestAnimationFrame(fitSlideFrame);
+    }
+
+    function closeScriptDrawer() {
+      scriptDrawer.classList.remove("open");
+      scriptDrawer.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("script-open");
+      if (btnScriptPanel) btnScriptPanel.classList.remove("is-active");
+      requestAnimationFrame(fitSlideFrame);
+    }
+
+    function toggleScriptDrawer() {
+      if (scriptDrawer.classList.contains("open")) {
+        closeScriptDrawer();
+      } else {
+        openScriptDrawer();
+      }
+    }
+
+    function setPreviewMode(preview) {
+      isPreviewMode = Boolean(preview);
+      scriptDrawerTextarea.hidden = isPreviewMode;
+      scriptDrawerPreview.hidden = !isPreviewMode;
+      btnScriptMode.textContent = isPreviewMode ? "Edit" : "Preview";
+      if (isPreviewMode) {
+        renderScriptDrawerContent();
+      } else {
+        scriptDrawerTextarea.focus();
+      }
+    }
+
+    function launchTvPresentationMode() {
+      // Immediately hide all script UI on this slide window so the TV only displays slides
+      closeScriptDrawer();
+      document.body.classList.add("tv-present-mode");
+
+      const targetUrl = `presenter-en.html#slide-${currentIdx + 1}`;
+      if (presenterWin && !presenterWin.closed) {
+        presenterWin.focus();
+        sendPresenterMsg({ type: "PROWATCH_SLIDE_SYNC", index: currentIdx });
+        return;
+      }
+      presenterWin = window.open(
+        targetUrl,
+        "prowatchPresenter",
+        "width=1160,height=740,menubar=no,toolbar=no,location=no,status=no"
+      );
+      if (presenterWin) {
+        setTimeout(() => sendPresenterMsg({ type: "PROWATCH_SLIDE_SYNC", index: currentIdx }), 250);
+      }
+    }
+
+    window.__closeScriptDrawer = closeScriptDrawer;
+    window.__handleScriptKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return false;
+      const k = e.key.toLowerCase();
+      if (k === "s" && e.shiftKey && !lockedTvStage) {
+        e.preventDefault();
+        document.body.classList.remove("tv-present-mode");
+        openScriptDrawer();
+        return true;
+      }
+      if (k === "s" && !document.body.classList.contains("tv-present-mode")) {
+        e.preventDefault();
+        toggleScriptDrawer();
+        return true;
+      }
+      if (k === "n" && !document.body.classList.contains("tv-present-mode")) {
+        e.preventDefault();
+        launchTvPresentationMode();
+        return true;
+      }
+      return false;
+    };
+
+    onSlideChangedHook = (idx, fromSync) => {
+      renderScriptDrawerContent();
+      if (!fromSync) {
+        sendPresenterMsg({ type: "PROWATCH_SLIDE_SYNC", index: idx });
+      }
+    };
+
+    if (btnScriptPanel) btnScriptPanel.addEventListener("click", toggleScriptDrawer);
+    if (btnCloseScript) btnCloseScript.addEventListener("click", closeScriptDrawer);
+    if (btnScriptMode) btnScriptMode.addEventListener("click", () => setPreviewMode(!isPreviewMode));
+    if (btnPresentTv) btnPresentTv.addEventListener("click", launchTvPresentationMode);
+    if (btnDrawerPresent) btnDrawerPresent.addEventListener("click", launchTvPresentationMode);
+
+    scriptDrawerTextarea.addEventListener("input", () => {
+      const val = scriptDrawerTextarea.value;
+      scriptStore.setUserScript(currentIdx, val);
+      scriptDrawerStatus.textContent = "Saved";
+      sendPresenterMsg({ type: "PROWATCH_SCRIPT_UPDATED", index: currentIdx, text: val });
+    });
+
+    btnScriptSample.addEventListener("click", () => {
+      const text = scriptStore.loadSampleForSlide(currentIdx);
+      scriptDrawerTextarea.value = text;
+      scriptDrawerStatus.textContent = "Sample loaded";
+      renderScriptDrawerContent();
+      sendPresenterMsg({ type: "PROWATCH_SCRIPT_UPDATED", index: currentIdx, text });
+    });
+
+    btnScriptClear.addEventListener("click", () => {
+      scriptStore.setUserScript(currentIdx, "");
+      scriptDrawerTextarea.value = "";
+      scriptDrawerStatus.textContent = "Cleared";
+      renderScriptDrawerContent();
+      sendPresenterMsg({ type: "PROWATCH_SCRIPT_UPDATED", index: currentIdx, text: "" });
+    });
+
+    function handlePresenterSyncMessage(data) {
+      if (!data || typeof data !== "object") return;
+      if (data.type === "PROWATCH_SLIDE_SYNC" && typeof data.index === "number") {
+        if (data.index !== currentIdx) {
+          goToSlide(data.index, { fromSync: true });
+        }
+      } else if (data.type === "PROWATCH_SCRIPT_UPDATED" && typeof data.index === "number") {
+        if (data.index === currentIdx) {
+          renderScriptDrawerContent();
+        }
+      } else if (data.type === "PROWATCH_PING") {
+        sendPresenterMsg({ type: "PROWATCH_SLIDE_SYNC", index: currentIdx });
+      } else if (data.type === "PROWATCH_EXIT_TV") {
+        document.body.classList.remove("tv-present-mode");
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.();
+        }
+        requestAnimationFrame(fitSlideFrame);
+      }
+    }
+
+    window.addEventListener("message", (e) => handlePresenterSyncMessage(e.data));
+    if (presenterChannel) {
+      presenterChannel.addEventListener("message", (e) => handlePresenterSyncMessage(e.data));
+    }
+    window.addEventListener("storage", (e) => {
+      if (e.key === scriptStore.STORAGE_KEY) {
+        renderScriptDrawerContent();
+      } else if (e.key === scriptStore.SYNC_STORAGE_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (typeof parsed.index === "number" && parsed.index !== currentIdx) {
+            goToSlide(parsed.index, { fromSync: true });
+          }
+        } catch (_) {}
+      }
+    });
+  }
 
   // ==================== INIT FROM URL HASH ====================
   function syncFromHash() {
