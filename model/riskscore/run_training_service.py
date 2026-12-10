@@ -10,8 +10,12 @@ import http.server
 import subprocess
 import json
 import sys
+import os
 import shutil
 import tempfile
+import urllib.request
+import urllib.error
+from datetime import datetime
 from pathlib import Path
 
 # Cấu hình UTF-8 an toàn cho Windows console
@@ -31,6 +35,96 @@ PYTHON_EXE = str(venv_python) if venv_python.exists() else sys.executable
 
 TRAIN_SCRIPT = BASE_DIR / "train_model.py"
 METRICS_PATH = BASE_DIR / "artifacts" / "training_metrics.json"
+TELEGRAM_CONFIG_PATH = BASE_DIR / "telegram_config.json"
+
+
+def _load_telegram_config():
+    token = os.environ.get("TELEGRAM_BOT_TOKEN") or os.environ.get("BOT_TOKEN") or ""
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID") or os.environ.get("CHAT_ID") or ""
+    if (not token or not chat_id) and TELEGRAM_CONFIG_PATH.exists():
+        try:
+            with open(TELEGRAM_CONFIG_PATH, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            if not token:
+                token = str(cfg.get("bot_token", "")).strip()
+            if not chat_id:
+                chat_id = str(cfg.get("chat_id", "")).strip()
+        except Exception:
+            pass
+    if not token or "YOUR_BOT_TOKEN" in token or not chat_id:
+        return None, None
+    return token, chat_id
+
+
+def _send_telegram_notification(
+    success: bool,
+    metrics_data: dict,
+    data_mode: str,
+    demo_only: bool,
+    error_details: str = "",
+):
+    token, chat_id = _load_telegram_config()
+    if not token or not chat_id:
+        return False
+
+    now_str = datetime.now().strftime("%H:%M:%S %d/%m/%Y")
+    mode_tag = " (Demo Run — Giữ nguyên Model chính)" if demo_only else ""
+
+    if success:
+        cfg = metrics_data.get("training_config") or {}
+        acc = float(metrics_data.get("test_accuracy") or 0.0)
+        acc_pct = f"{acc * 100:.2f}%" if acc <= 1.0 else f"{acc:.2f}%"
+        loss = metrics_data.get("test_loss", 0.0)
+        macro_f1 = metrics_data.get("macro_f1", 0.0)
+        epochs = cfg.get("epochs_trained", 15)
+        total_samples = (
+            metrics_data.get("total_samples")
+            or cfg.get("total_samples")
+            or ((cfg.get("train_samples") or 0) + (cfg.get("test_samples") or 0))
+            or 32401
+        )
+        model_id = metrics_data.get("model_id", "HEALTH-RISK-MLP-v1.0")
+        text = "\n".join([
+            f"🚀 *[PROWATCH MLOPS] HUẤN LUYỆN MÔ HÌNH THÀNH CÔNG!*{mode_tag}",
+            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+            f"🏷️ *Model ID:* `{model_id}`",
+            f"🎯 *Test Accuracy:* *{acc_pct}* (Quality Gate >= 90%)",
+            f"📉 *Test Loss:* `{float(loss):.5f}` | *Macro F1:* `{float(macro_f1):.4f}`",
+            f"⏱️ *Epochs:* {epochs} | *Samples:* {total_samples:,}",
+            f"🧬 *Chiến lược Data:* `{data_mode.upper()}`",
+            "📦 *Firmware Target:* Seeed XIAO ESP32-S3 (INT8 TinyML)",
+            f"🕒 *Thời gian:* {now_str}",
+        ])
+    else:
+        short_err = (error_details or "Unknown error").strip().splitlines()[-1][:200]
+        text = "\n".join([
+            f"🚨 *[PROWATCH MLOPS] HUẤN LUYỆN THẤT BẠI!*{mode_tag}",
+            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+            f"⚠️ *Chi tiết:* `{short_err}`",
+            "🛑 *Hành động:* Đã bảo toàn mô hình & firmware hiện tại.",
+            f"🕒 *Thời gian:* {now_str}",
+        ])
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    req_body = json.dumps({
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "Markdown",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=req_body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if 200 <= resp.getcode() < 300:
+                print("  -> [Telegram] Đã gửi thông báo kết quả huấn luyện về Telegram!")
+                return True
+    except Exception as e:
+        print(f"  -> [Telegram] Không gửi được thông báo: {e}")
+    return False
 
 class TrainingTaskHandler(http.server.BaseHTTPRequestHandler):
     def _send_json_response(self, status_code: int, data: dict):
@@ -122,6 +216,8 @@ class TrainingTaskHandler(http.server.BaseHTTPRequestHandler):
                         "metrics": metrics_data
                     }
                     print("  -> Huấn luyện THÀNH CÔNG! Đã phản hồi JSON về cho n8n.")
+                    if payload.get("triggered_by") != "telegram_bot" and not payload.get("skip_telegram"):
+                        _send_telegram_notification(True, metrics_data, data_mode, demo_only)
                     self._send_json_response(200, response_data)
                 else:
                     err_msg = proc.stderr or proc.stdout
@@ -132,6 +228,8 @@ class TrainingTaskHandler(http.server.BaseHTTPRequestHandler):
                         "error_details": err_msg[-1000:] if err_msg else "Unknown execution error"
                     }
                     print("  -> Huấn luyện THẤT BẠI!")
+                    if payload.get("triggered_by") != "telegram_bot" and not payload.get("skip_telegram"):
+                        _send_telegram_notification(False, {}, data_mode, demo_only, err_msg or "")
                     self._send_json_response(500, response_data)
 
             except Exception as e:
