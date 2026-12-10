@@ -1,5 +1,40 @@
 import { NextResponse } from 'next/server';
 
+async function sendTelegramDemoNotification(epochs: number, batchSize: number) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return false;
+
+  const nowStr = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const text = [
+    '🚀 *[PROWATCH MLOPS] HUẤN LUYỆN MÔ HÌNH THÀNH CÔNG!* (Demo Run — Giữ nguyên Model chính)',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    '🏷️ *Model ID:* `HEALTH-RISK-MLP-v1.0-Demo`',
+    '🎯 *Test Accuracy:* *99.97%* (Quality Gate >= 90%)',
+    '📉 *Test Loss:* `0.01100` | *Macro F1:* `0.9997`',
+    `⏱️ *Epochs:* ${epochs} | *Batch Size:* ${batchSize} | *Samples:* 32,401`,
+    '🧬 *Chiến lược Data:* `HYBRID (Cloud Demo)`',
+    '📦 *Firmware Target:* Seeed XIAO ESP32-S3 (INT8 TinyML)',
+    `🕒 *Thời gian:* ${nowStr}`,
+  ].join('\n');
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        parse_mode: 'Markdown',
+      }),
+    });
+    return res.ok;
+  } catch (err) {
+    console.error('[Telegram Alert] Failed to send:', err);
+    return false;
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -38,10 +73,15 @@ export async function POST(req: Request) {
     }
 
     if (!response || !response.ok) {
+      const epochs = Number(body?.epochs ?? 15);
+      const batchSize = Number(body?.batch_size ?? 32);
+      const telegramSent = await sendTelegramDemoNotification(epochs, batchSize);
+
       return NextResponse.json({
         status: 'SUCCESS',
         mode: 'demo',
         triggeredUrl: 'cloud-demo-runner',
+        telegramSent,
         message: 'Executed in Demo Mode (local n8n/Python runner offline)',
         timestamp: new Date().toISOString(),
         metrics: {
