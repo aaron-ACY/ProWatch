@@ -268,12 +268,40 @@ class WatchService {
   private lastFinalizedSpo2Ms: number = 0;
   private watchMeasureProgressPct: number = 0;
   private offlineSeqCounter: number = 0;
+  private inFlightSyncs: Set<Promise<void>> = new Set();
 
-  // Sinh số thứ tự đồng bộ (offline_seq) tăng dần và lưu bền vững vào bộ nhớ điện thoại
+  // Sinh số thứ tự đồng bộ (offline_seq) dựa trên timestamp ms đơn điệu tăng để tránh xung đột giữa các tài khoản/thiết bị
   private getNextOfflineSeq(): number {
-    this.offlineSeqCounter += 1;
+    const next = Math.max(Date.now(), this.offlineSeqCounter + 1);
+    this.offlineSeqCounter = next;
     AsyncStorage.setItem(STORAGE_KEYS.OFFLINE_SEQ_COUNTER, String(this.offlineSeqCounter)).catch(() => {});
     return this.offlineSeqCounter;
+  }
+
+  private async waitForInFlightSyncs(): Promise<void> {
+    if (this.inFlightSyncs.size === 0) return;
+    await Promise.allSettled(Array.from(this.inFlightSyncs));
+  }
+
+  private computeFallbackRisk(bpm?: number, spo2?: number): { score: number; level: 'Low' | 'Medium' | 'High' } | null {
+    const validHr = bpm && bpm > 0 ? bpm : undefined;
+    const validSpo2 = spo2 && spo2 > 0 ? spo2 : undefined;
+    if (validHr === undefined && validSpo2 === undefined) return null;
+
+    const hr = validHr ?? 75;
+    const ox = validSpo2 ?? 98;
+    let score = 0.05;
+    if (ox < 90) score += 0.80;
+    else if (ox < 94) score += 0.50;
+    else if (ox < 96) score += 0.25;
+
+    if (hr > 130 || hr < 40) score += 0.60;
+    else if (hr > 110 || hr < 50) score += 0.35;
+    else if (hr > 100 || hr < 55) score += 0.15;
+
+    const finalScore = Math.round(Math.min(1.0, Math.max(0.0, score)) * 100) / 100;
+    const level: 'Low' | 'Medium' | 'High' = finalScore >= 0.55 ? 'High' : finalScore >= 0.25 ? 'Medium' : 'Low';
+    return { score: finalScore, level };
   }
 
   // Quản lý ID và thể trạng người dùng đăng nhập hiện tại
@@ -547,6 +575,26 @@ class WatchService {
     }
   }
 
+  private isTodayTimestamp(ts: string): boolean {
+    return ts.includes('hôm nay') || !ts.includes('/');
+  }
+
+  private recalculateTodayStats(): void {
+    const todayBpms = this.hrHistory
+      .filter((h) => h.bpm > 0 && this.isTodayTimestamp(h.timestamp))
+      .map((h) => h.bpm);
+    this.minHrToday = todayBpms.length > 0 ? Math.min(...todayBpms) : 0;
+    this.maxHrToday = todayBpms.length > 0 ? Math.max(...todayBpms) : 0;
+
+    const todaySpo2s = this.spo2History
+      .filter((s) => s.percentage > 0 && this.isTodayTimestamp(s.timestamp))
+      .map((s) => s.percentage);
+    this.avgSpO2Today =
+      todaySpo2s.length > 0
+        ? Math.round(todaySpo2s.reduce((a, b) => a + b, 0) / todaySpo2s.length)
+        : 0;
+  }
+
   public addHrToHistory(bpm: number, activity?: string): void {
     if (!bpm || bpm <= 0) return;
     const timeStr = formatRecordTime(new Date());
@@ -558,7 +606,8 @@ class WatchService {
       status,
       activity,
     });
-    if (this.hrHistory.length > 50) this.hrHistory.pop();
+    if (this.hrHistory.length > 300) this.hrHistory.length = 300;
+    this.recalculateTodayStats();
     this.saveLocalCacheToStorage();
   }
 
@@ -572,7 +621,8 @@ class WatchService {
       percentage,
       status,
     });
-    if (this.spo2History.length > 50) this.spo2History.pop();
+    if (this.spo2History.length > 300) this.spo2History.length = 300;
+    this.recalculateTodayStats();
     this.saveLocalCacheToStorage();
   }
 
@@ -812,13 +862,19 @@ class WatchService {
         }
         const val = rawVal || bpm || this.currentBpm;
         if (val && val > 0) {
-          this.lastFinalizedHrMs = Date.now();
+          const nowMs = Date.now();
           this.currentBpm = val;
           if (this.activeMeasurement && this.activeMeasurement.type === 'hr') {
+            this.lastFinalizedHrMs = nowMs;
             console.log('🎯 [BLE SYNC] Nhận kết quả Nhịp tim chốt từ đồng hồ:', val, 'BPM - Hoàn tất đồng bộ!');
             this.finishMeasurement(val);
             return;
           } else if (!this.activeMeasurement) {
+            if (nowMs - this.lastFinalizedHrMs < 5000) {
+              console.log('⏩ [BLE SYNC] Bỏ qua gói DONE_HR trùng ngay sau khi vừa chốt phiên đo.');
+              return;
+            }
+            this.lastFinalizedHrMs = nowMs;
             this.addHrToHistory(val);
             this.syncMeasurementToBackend({
               bpm: val,
@@ -853,13 +909,19 @@ class WatchService {
         }
         const val = rawVal || spo2 || this.currentSpO2;
         if (val && val > 0) {
-          this.lastFinalizedSpo2Ms = Date.now();
+          const nowMs = Date.now();
           this.currentSpO2 = val;
           if (this.activeMeasurement && this.activeMeasurement.type === 'spo2') {
+            this.lastFinalizedSpo2Ms = nowMs;
             console.log('🎯 [BLE SYNC] Nhận kết quả SpO2 chốt từ đồng hồ:', val, '% - Hoàn tất đồng bộ!');
             this.finishMeasurement(val);
             return;
           } else if (!this.activeMeasurement) {
+            if (nowMs - this.lastFinalizedSpo2Ms < 5000) {
+              console.log('⏩ [BLE SYNC] Bỏ qua gói DONE_SPO2 trùng ngay sau khi vừa chốt phiên đo.');
+              return;
+            }
+            this.lastFinalizedSpo2Ms = nowMs;
             this.addSpo2ToHistory(val);
             this.syncMeasurementToBackend({
               spo2: val,
@@ -1016,12 +1078,26 @@ class WatchService {
       if (healthRes.success && Array.isArray(healthRes.data)) {
         const records = healthRes.data;
 
-        if (records.length === 0) {
-          // Chưa có bản ghi sức khỏe trên Cloud: xóa lịch sử HR/SpO2 cũ nhưng giữ nguyên dữ liệu vận động cục bộ (Tab Thể thao)
+        // Đọc các bản ghi đang chờ trong hàng đợi offline (nếu có) để merge, tránh bị Cloud ghi đè mất dữ liệu chưa kịp đẩy lên
+        let pendingQueue: PendingOfflineMeasurement[] = [];
+        try {
+          const pendingRaw = await AsyncStorage.getItem(`${STORAGE_KEYS.PENDING_OFFLINE_QUEUE}_${targetUid}`);
+          if (pendingRaw) {
+            const parsed = JSON.parse(pendingRaw);
+            if (Array.isArray(parsed)) {
+              pendingQueue = parsed.filter((p) => !p.userId || p.userId === targetUid);
+            }
+          }
+        } catch {}
+
+        if (records.length === 0 && pendingQueue.length === 0) {
+          // Chưa có bản ghi sức khỏe nào trên Cloud lẫn hàng đợi offline
           this.hrHistory = [];
           this.spo2History = [];
-          this.currentBpm = 0;
-          this.currentSpO2 = 0;
+          if (!this.activeMeasurement) {
+            this.currentBpm = 0;
+            this.currentSpO2 = 0;
+          }
           this.currentRiskScore = undefined;
           this.currentRiskLevel = undefined;
           this.minHrToday = 0;
@@ -1037,9 +1113,30 @@ class WatchService {
           return true;
         }
 
-        // 1. Lọc bản ghi nhịp tim từ health_records
+        const remoteSeqs = new Set<number>(
+          records.map((r: any) => Number(r.offline_seq)).filter((s: number) => !isNaN(s) && s > 0)
+        );
+        const unsyncedPending = pendingQueue
+          .filter((p) => !p.offlineSeq || !remoteSeqs.has(p.offlineSeq))
+          .sort((a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime());
+
+        // 1. Lọc bản ghi nhịp tim từ health_records + merge pending offline
+        const pendingHr: HeartRateReading[] = unsyncedPending
+          .filter((p) => p.bpm && p.bpm > 0)
+          .map((p) => {
+            const bpm = p.bpm!;
+            const status: HeartRateStatus = bpm < 60 ? 'resting' : bpm <= 100 ? 'normal' : 'elevated';
+            return {
+              id: p.id,
+              timestamp: formatRecordTime(p.recordedAt),
+              bpm,
+              status,
+              activity: p.activity || undefined,
+            };
+          });
+
         const validHr = records.filter((r: any) => r.heart_rate && r.heart_rate > 0);
-        this.hrHistory = validHr.map((item: any) => {
+        const remoteHr: HeartRateReading[] = validHr.map((item: any) => {
           const bpm = item.heart_rate;
           const status: HeartRateStatus = bpm < 60 ? 'resting' : bpm <= 100 ? 'normal' : 'elevated';
           return {
@@ -1050,24 +1147,32 @@ class WatchService {
             activity: item.activity || undefined,
           };
         });
-        if (validHr.length > 0) {
-          if (!bleService.isConnected() || !this.currentBpm || this.currentBpm <= 0) {
-            this.currentBpm = validHr[0].heart_rate;
+        this.hrHistory = [...pendingHr, ...remoteHr].slice(0, 300);
+
+        if (this.hrHistory.length > 0) {
+          if (!this.activeMeasurement && (!bleService.isConnected() || !this.currentBpm || this.currentBpm <= 0)) {
+            this.currentBpm = this.hrHistory[0].bpm;
           }
-          const bpms = validHr.map((r: any) => r.heart_rate);
-          this.minHrToday = Math.min(...bpms);
-          this.maxHrToday = Math.max(...bpms);
-        } else {
-          if (!bleService.isConnected()) {
-            this.currentBpm = 0;
-          }
-          this.minHrToday = 0;
-          this.maxHrToday = 0;
+        } else if (!bleService.isConnected() && !this.activeMeasurement) {
+          this.currentBpm = 0;
         }
 
-        // 2. Lọc bản ghi SpO2 từ health_records
+        // 2. Lọc bản ghi SpO2 từ health_records + merge pending offline
+        const pendingSpo2: SpO2Reading[] = unsyncedPending
+          .filter((p) => p.spo2 && p.spo2 > 0)
+          .map((p) => {
+            const pct = p.spo2!;
+            const status: SpO2Status = pct >= 98 ? 'optimal' : pct >= 95 ? 'normal' : 'low';
+            return {
+              id: p.id,
+              timestamp: formatRecordTime(p.recordedAt),
+              percentage: pct,
+              status,
+            };
+          });
+
         const validSpo2 = records.filter((r: any) => r.spo2 && r.spo2 > 0);
-        this.spo2History = validSpo2.map((item: any) => {
+        const remoteSpo2: SpO2Reading[] = validSpo2.map((item: any) => {
           const pct = item.spo2;
           const status: SpO2Status = pct >= 98 ? 'optimal' : pct >= 95 ? 'normal' : 'low';
           return {
@@ -1077,18 +1182,18 @@ class WatchService {
             status,
           };
         });
-        if (validSpo2.length > 0) {
-          if (!bleService.isConnected() || !this.currentSpO2 || this.currentSpO2 <= 0) {
-            this.currentSpO2 = validSpo2[0].spo2;
+        this.spo2History = [...pendingSpo2, ...remoteSpo2].slice(0, 300);
+
+        if (this.spo2History.length > 0) {
+          if (!this.activeMeasurement && (!bleService.isConnected() || !this.currentSpO2 || this.currentSpO2 <= 0)) {
+            this.currentSpO2 = this.spo2History[0].percentage;
           }
-          const spo2s = validSpo2.map((r: any) => r.spo2);
-          this.avgSpO2Today = Math.round(spo2s.reduce((a: number, b: number) => a + b, 0) / spo2s.length);
-        } else {
-          if (!bleService.isConnected()) {
-            this.currentSpO2 = 0;
-          }
-          this.avgSpO2Today = 0;
+        } else if (!bleService.isConnected() && !this.activeMeasurement) {
+          this.currentSpO2 = 0;
         }
+
+        // Tính lại Min / Max / Avg đúng trong phạm vi hôm nay
+        this.recalculateTodayStats();
 
         // 3. Khôi phục chỉ số AI Risk Score & Risk Level từ health_records
         const latestRiskRecord = records.find(
@@ -1146,6 +1251,9 @@ class WatchService {
       this.resetUserData();
       return { success: true, syncedAt: timeStr };
     }
+
+    // 0. Đợi các lệnh lưu dữ liệu đang chạy (in-flight) hoàn tất để tránh fetchSupabaseData ghi đè mất bản ghi vừa đo
+    await this.waitForInFlightSyncs();
 
     // 1. Đẩy các bản ghi đo offline của user hiện tại lên Supabase trước (nếu có)
     await this.syncPendingOfflineRecordsToCloud();
@@ -1301,7 +1409,19 @@ class WatchService {
                 timestamp: Math.floor(new Date(item.recordedAt).getTime() / 1000),
                 offlineSeq: item.offlineSeq,
               }),
-            }, 2000).catch(() => {});
+            }, 6000)
+              .then((beRes) => {
+                if (!beRes.ok) {
+                  console.warn(`[OFFLINE SYNC] Spring Boot trả về HTTP ${beRes.status}`);
+                }
+              })
+              .catch(() => {});
+          } else if ((res as any)?.nonRetryable || (item.retryCount || 0) + 1 >= 5) {
+            console.warn(
+              `🗑️ [OFFLINE SYNC] Loại bỏ bản ghi lỗi không thể đồng bộ (Seq #${item.offlineSeq}, retry=${(item.retryCount || 0) + 1}):`,
+              (res as any)?.error
+            );
+            continue;
           } else {
             remaining.push({ ...item, retryCount: (item.retryCount || 0) + 1 });
             for (let j = i + 1; j < queue.length; j++) {
@@ -1415,7 +1535,7 @@ class WatchService {
 
   // Đồng bộ số đo lên cả Supabase Cloud và Spring Boot Backend để đảm bảo lưu dữ liệu 100%
   // Nếu máy đang offline, tự động lưu vào AsyncStorage trên điện thoại để đồng bộ sau khi có mạng
-  public async syncMeasurementToBackend(data: {
+  public syncMeasurementToBackend(data: {
     bpm?: number;
     spo2?: number;
     steps?: number;
@@ -1425,13 +1545,55 @@ class WatchService {
     offlineSeq?: number;
     riskScore?: number;
     riskLevel?: string;
-  }) {
-    if (!this.currentUserId) return;
-    const targetUid = this.currentUserId;
+  }): Promise<void> {
+    const syncTask = this.performSyncMeasurementToBackend(data);
+    this.inFlightSyncs.add(syncTask);
+    syncTask.finally(() => {
+      this.inFlightSyncs.delete(syncTask);
+    });
+    return syncTask;
+  }
+
+  private async performSyncMeasurementToBackend(data: {
+    bpm?: number;
+    spo2?: number;
+    steps?: number;
+    calories?: number;
+    activity?: string;
+    recordedAt?: string;
+    offlineSeq?: number;
+    riskScore?: number;
+    riskLevel?: string;
+  }): Promise<void> {
+    let targetUid = this.currentUserId;
+    if (!targetUid) {
+      try {
+        const { data: sessionData } = await supabaseService.client.auth.getSession();
+        if (sessionData?.session?.user?.id) {
+          targetUid = sessionData.session.user.id;
+          this.currentUserId = targetUid;
+        }
+      } catch {}
+    }
+    if (!targetUid) {
+      console.warn('[WatchService] Chưa đăng nhập userId, bỏ qua đồng bộ số đo.');
+      return;
+    }
+
     const timeIso = data.recordedAt || new Date().toISOString();
-    const finalRiskScore = data.riskScore !== undefined ? data.riskScore : this.currentRiskScore;
-    const finalRiskLevel = data.riskLevel || this.currentRiskLevel;
-    const finalOfflineSeq = data.offlineSeq !== undefined && data.offlineSeq > 0 ? data.offlineSeq : this.getNextOfflineSeq();
+    const fallbackRisk = this.computeFallbackRisk(data.bpm, data.spo2);
+    const finalRiskScore =
+      data.riskScore !== undefined
+        ? data.riskScore
+        : this.currentRiskScore !== undefined
+        ? this.currentRiskScore
+        : fallbackRisk?.score;
+    const finalRiskLevel =
+      data.riskLevel || this.currentRiskLevel || fallbackRisk?.level;
+    const finalOfflineSeq =
+      data.offlineSeq !== undefined && data.offlineSeq > 0
+        ? data.offlineSeq
+        : this.getNextOfflineSeq();
 
     // Lưu vào bộ nhớ máy ngay lập tức để giữ dữ liệu cho người dùng
     this.saveLocalCacheToStorage();
@@ -1466,7 +1628,7 @@ class WatchService {
         console.log(`☁️ [SUPABASE SYNC OK] Đã lưu bản ghi đo #${finalOfflineSeq} thành công lên Supabase Cloud (HR: ${data.bpm || '-'}, SpO2: ${data.spo2 || '-'}%, Risk: ${finalRiskScore} - ${finalRiskLevel})`);
         // Khi gửi thành công chứng tỏ mạng hoạt động, tự động đẩy luôn các bản ghi offline cũ (nếu có)
         this.syncPendingOfflineRecordsToCloud();
-      } else {
+      } else if (!(res as any)?.nonRetryable) {
         console.warn('⚠️ [SUPABASE OFFLINE] Không thể kết nối Supabase, tự động lưu bản ghi vào bộ nhớ điện thoại:', res?.error);
         await this.savePendingOfflineRecord({
           bpm: data.bpm,
@@ -1497,7 +1659,8 @@ class WatchService {
 
     // 2. Đồng bộ lên Spring Boot Backend API (nếu có mạng)
     try {
-      await fetchWithTimeout(`${this.customization.apiServerUrl}/devices/telemetry`, {
+      const recordEpochSec = Math.floor(new Date(timeIso).getTime() / 1000);
+      const beRes = await fetchWithTimeout(`${this.customization.apiServerUrl}/devices/telemetry`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1515,11 +1678,15 @@ class WatchService {
           activity: data.activity || undefined,
           riskScore: finalRiskScore,
           riskLevel: finalRiskLevel,
-          timestamp: Math.floor(Date.now() / 1000),
+          timestamp: !isNaN(recordEpochSec) ? recordEpochSec : Math.floor(Date.now() / 1000),
           offlineSeq: finalOfflineSeq,
         }),
-      }, 2000);
-      console.log('✅ [BACKEND SYNC] Đã lưu dữ liệu đo thành công lên Spring Boot Backend!');
+      }, 6000);
+      if (beRes.ok) {
+        console.log('✅ [BACKEND SYNC] Đã lưu dữ liệu đo thành công lên Spring Boot Backend!');
+      } else {
+        console.warn(`[BACKEND SYNC WARNING] Spring Boot Backend trả về lỗi HTTP ${beRes.status}`);
+      }
     } catch (err) {
       console.warn('[BACKEND SYNC WARNING] Không thể kết nối Spring Boot Backend:', err);
     }
@@ -1596,15 +1763,17 @@ class WatchService {
     const cmd = type === 'hr' ? 'MEASURE_HR' : 'MEASURE_SPO2';
     const startTime = Date.now();
     const isBle = bleService.isConnected();
-    const FIXED_DURATION_MS = 10000; // Thời gian đo tối đa dự phòng (fallback timeout)
+    const FIXED_DURATION_MS = 15000; // Thời gian đo tối đa dự phòng (khớp chu trình chờ đặt tay + lấy mẫu của firmware)
 
     // Khi bắt đầu phiên đo mới, lập tức đưa giá trị đo về 0 (để hiện --)
-    // hoàn toàn khớp với màn hình đồng hồ hiện '---/m' hoặc 'O2 --%'
+    // và reset riskScore/riskLevel cũ để không gắn nhầm sang phiên đo mới
     if (type === 'hr') {
       this.currentBpm = 0;
     } else {
       this.currentSpO2 = 0;
     }
+    this.currentRiskScore = undefined;
+    this.currentRiskLevel = undefined;
     this.notifyStatusChange();
     onProgress(0, 0);
 
@@ -1661,14 +1830,29 @@ class WatchService {
       }, 1500);
     }
 
-    // 5. Timer hoàn tất timeout dự phòng (nếu không nhận được DONE_HR qua BLE)
+    // 5. Timer hoàn tất timeout dự phòng (nếu không nhận được DONE_HR / DONE_SPO2 qua BLE)
     const completionTimer = setTimeout(() => {
       if (!this.activeMeasurement) return;
       const finalVal = type === 'hr'
-        ? (this.activeMeasurement.pendingFinalVal || this.activeMeasurement.measuringLiveVal || this.currentBpm || 72)
-        : (this.activeMeasurement.pendingFinalVal || this.activeMeasurement.measuringLiveVal || this.currentSpO2 || 98);
+        ? (this.activeMeasurement.pendingFinalVal || this.activeMeasurement.measuringLiveVal || this.currentBpm || 0)
+        : (this.activeMeasurement.pendingFinalVal || this.activeMeasurement.measuringLiveVal || this.currentSpO2 || 0);
 
-      console.log(`⏱️ [WatchService] Hết thời gian đo fallback ${FIXED_DURATION_MS / 1000}s! Chốt kết quả: ${finalVal}`);
+      if (!finalVal || finalVal <= 0) {
+        console.warn(`⚠️ [WatchService] Hết thời gian chờ ${FIXED_DURATION_MS / 1000}s nhưng không nhận được tín hiệu cảm biến hợp lệ.`);
+        const errCb = this.activeMeasurement.onError;
+        this.cancelMeasurement(true);
+        if (errCb) {
+          errCb('Hết thời gian chờ tín hiệu từ cảm biến. Vui lòng đặt ngón tay cố định lên cảm biến MAX30105 và thử lại!');
+        }
+        return;
+      }
+
+      if (type === 'hr') {
+        this.lastFinalizedHrMs = Date.now();
+      } else {
+        this.lastFinalizedSpo2Ms = Date.now();
+      }
+      console.log(`⏱️ [WatchService] Hết thời gian đo fallback ${FIXED_DURATION_MS / 1000}s! Chốt kết quả thật gần nhất: ${finalVal}`);
       this.finishMeasurement(finalVal);
     }, FIXED_DURATION_MS);
 

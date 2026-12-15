@@ -138,17 +138,25 @@ export const supabaseService = {
           }
         } catch {}
       }
+      if (!cleanUid) {
+        console.warn('[SUPABASE SYNC] Chưa xác định được user_id hợp lệ, tạm hoãn đồng bộ health_records.');
+        return {
+          success: false,
+          nonRetryable: false,
+          error: new Error('Chưa xác định được user_id hợp lệ cho phiên đăng nhập hiện tại'),
+        };
+      }
       const devId = record.deviceId || 'XIAO-ESP32S3-PROWATCH-01';
       const devicePk = await this.resolveDevicePk(devId, cleanUid);
       if (!devicePk) {
-        return { success: false, error: new Error(`Không tìm thấy device_pk cho ${devId}`) };
+        return { success: false, nonRetryable: false, error: new Error(`Không tìm thấy device_pk cho ${devId}`) };
       }
 
       const timeStr = record.recordedAt || new Date().toISOString();
       const seqNum =
         record.offlineSeq && record.offlineSeq > 0
           ? record.offlineSeq
-          : Math.floor(new Date(timeStr).getTime() / 1000);
+          : Date.now();
 
       const insertPayload: Record<string, any> = {
         user_id: cleanUid,
@@ -158,32 +166,62 @@ export const supabaseService = {
         offline_seq: seqNum,
       };
 
-      if (record.heartRate && record.heartRate > 0) insertPayload.heart_rate = record.heartRate;
-      if (record.spo2 && record.spo2 > 0) insertPayload.spo2 = record.spo2;
-      if (record.riskScore !== undefined && record.riskScore !== null) insertPayload.risk_score = record.riskScore;
-      if (record.riskLevel) insertPayload.risk_level = record.riskLevel;
+      const validHr =
+        record.heartRate !== undefined &&
+        record.heartRate !== null &&
+        record.heartRate >= 20 &&
+        record.heartRate <= 250
+          ? Math.round(record.heartRate)
+          : undefined;
+      const validSpo2 =
+        record.spo2 !== undefined &&
+        record.spo2 !== null &&
+        record.spo2 >= 50 &&
+        record.spo2 <= 100
+          ? Math.round(record.spo2)
+          : undefined;
 
-      let healthRes: any = { success: true };
-      if (insertPayload.heart_rate !== undefined || insertPayload.spo2 !== undefined) {
-        const { data, error } = await supabase
-          .from('health_records')
-          .insert([insertPayload]);
+      if (validHr !== undefined) insertPayload.heart_rate = validHr;
+      if (validSpo2 !== undefined) insertPayload.spo2 = validSpo2;
 
-        if (error) {
-          if (error.code === '23505') {
-            console.log(`⏩ [SUPABASE SYNC] Bỏ qua Seq #${record.offlineSeq} vì đã được lưu trước đó.`);
-            healthRes = { success: true, deduplicated: true };
-          } else {
-            console.warn('[SUPABASE SYNC] Lỗi lưu health_records:', error.message);
-            healthRes = { success: false, error };
-          }
-        } else {
-          console.log(`☁️ [SUPABASE SYNC] Đã lưu bản ghi sức khỏe (BPM: ${record.heartRate || '-'}, SpO2: ${record.spo2 || '-'}%) lên bảng health_records!`);
-          healthRes = { success: true, data };
-        }
+      if (
+        record.riskScore !== undefined &&
+        record.riskScore !== null &&
+        !isNaN(Number(record.riskScore))
+      ) {
+        const clampedRisk = Math.max(0, Math.min(1, Number(record.riskScore)));
+        insertPayload.risk_score = Math.round(clampedRisk * 100) / 100;
+      }
+      if (record.riskLevel && ['Low', 'Medium', 'High'].includes(record.riskLevel)) {
+        insertPayload.risk_level = record.riskLevel;
       }
 
-      return healthRes;
+      if (insertPayload.heart_rate === undefined && insertPayload.spo2 === undefined) {
+        console.warn('[SUPABASE SYNC] Bỏ qua bản ghi không có heart_rate/spo2 hợp lệ:', record);
+        return {
+          success: false,
+          nonRetryable: true,
+          error: new Error('Giá trị heart_rate và spo2 nằm ngoài phạm vi hợp lệ'),
+        };
+      }
+
+      const { data, error } = await supabase
+        .from('health_records')
+        .insert([insertPayload]);
+
+      if (error) {
+        if (error.code === '23505') {
+          console.log(`⏩ [SUPABASE SYNC] Bỏ qua Seq #${seqNum} vì đã được lưu trước đó.`);
+          return { success: true, deduplicated: true };
+        }
+        const nonRetryableCodes = new Set(['23514', '22P02', '23502', '23503']);
+        const isNonRetryable = Boolean(error.code && nonRetryableCodes.has(error.code));
+        console.warn('[SUPABASE SYNC] Lỗi lưu health_records:', error.code, error.message);
+        return { success: false, nonRetryable: isNonRetryable, error };
+      }
+
+      console.log(`☁️ [SUPABASE SYNC] Đã lưu bản ghi sức khỏe (BPM: ${validHr ?? '-'}, SpO2: ${validSpo2 ?? '-'}%) lên bảng health_records!`);
+      return { success: true, data };
     } catch (err: any) {
       console.warn('[SUPABASE SYNC] Ngoại lệ khi lưu health_records:', err);
       return { success: false, error: err };

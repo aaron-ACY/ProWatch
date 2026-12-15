@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -37,7 +37,17 @@ export const HeartRateScreen: React.FC = () => {
   // Trạng thái đo riêng biệt cho từng thông số
   const [isMeasuringHr, setIsMeasuringHr] = useState(false);
   const [isMeasuringSpO2, setIsMeasuringSpO2] = useState(false);
+  const isMeasuringHrRef = useRef(false);
+  const isMeasuringSpO2Ref = useRef(false);
   const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    isMeasuringHrRef.current = isMeasuringHr;
+  }, [isMeasuringHr]);
+
+  useEffect(() => {
+    isMeasuringSpO2Ref.current = isMeasuringSpO2;
+  }, [isMeasuringSpO2]);
 
   // Lịch sử đo
   const [hrHistory, setHrHistory] = useState<HeartRateReading[]>(watchService.getHeartRateHistory());
@@ -47,8 +57,12 @@ export const HeartRateScreen: React.FC = () => {
     const st = watchService.getWatchStatus();
     setWatchStatus(st);
     const initialSummary = watchService.getHealthSummary();
-    setCurrentBpm(initialSummary.currentBpm || 0);
-    setCurrentSpO2(initialSummary.currentSpO2 || 0);
+    if (!isMeasuringHrRef.current) {
+      setCurrentBpm(initialSummary.currentBpm || 0);
+    }
+    if (!isMeasuringSpO2Ref.current) {
+      setCurrentSpO2(initialSummary.currentSpO2 || 0);
+    }
     setHrHistory(watchService.getHeartRateHistory());
     setSpo2History(watchService.getSpO2History());
 
@@ -56,8 +70,12 @@ export const HeartRateScreen: React.FC = () => {
       const updatedSt = watchService.getWatchStatus();
       setWatchStatus(updatedSt);
       const summary = watchService.getHealthSummary();
-      setCurrentBpm(summary.currentBpm || 0);
-      setCurrentSpO2(summary.currentSpO2 || 0);
+      if (!isMeasuringHrRef.current) {
+        setCurrentBpm(summary.currentBpm || 0);
+      }
+      if (!isMeasuringSpO2Ref.current) {
+        setCurrentSpO2(summary.currentSpO2 || 0);
+      }
       setHrHistory(watchService.getHeartRateHistory());
       setSpo2History(watchService.getSpO2History());
     });
@@ -232,17 +250,18 @@ export const HeartRateScreen: React.FC = () => {
 
   const currentZone = getBpmZone(currentBpm);
 
-  // Thống kê HR từ lịch sử Supabase
-  const hrBpms = hrHistory.map(h => h.bpm).filter(b => b > 0);
-  const minBpm = hrBpms.length > 0 ? Math.min(...hrBpms) : (currentBpm > 0 ? currentBpm : 0);
-  const maxBpm = hrBpms.length > 0 ? Math.max(...hrBpms) : (currentBpm > 0 ? currentBpm : 0);
-  const avgBpm = hrBpms.length > 0 ? Math.round(hrBpms.reduce((a, b) => a + b, 0) / hrBpms.length) : (currentBpm > 0 ? currentBpm : 0);
+  // Thống kê HR hôm nay từ lịch sử đã đồng bộ
+  const isTodayRecord = (ts: string) => ts.includes('hôm nay') || !ts.includes('/');
+  const hrBpms = hrHistory.filter(h => h.bpm > 0 && isTodayRecord(h.timestamp)).map(h => h.bpm);
+  const minBpm = hrBpms.length > 0 ? Math.min(...hrBpms) : 0;
+  const maxBpm = hrBpms.length > 0 ? Math.max(...hrBpms) : 0;
+  const avgBpm = hrBpms.length > 0 ? Math.round(hrBpms.reduce((a, b) => a + b, 0) / hrBpms.length) : 0;
 
-  // Thống kê SpO2 từ lịch sử Supabase
-  const spo2Pcts = spo2History.map(s => s.percentage).filter(p => p > 0);
-  const minSpo2 = spo2Pcts.length > 0 ? Math.min(...spo2Pcts) : (currentSpO2 > 0 ? currentSpO2 : 0);
-  const maxSpo2 = spo2Pcts.length > 0 ? Math.max(...spo2Pcts) : (currentSpO2 > 0 ? currentSpO2 : 0);
-  const avgSpo2 = spo2Pcts.length > 0 ? Math.round(spo2Pcts.reduce((a, b) => a + b, 0) / spo2Pcts.length) : (currentSpO2 > 0 ? currentSpO2 : 0);
+  // Thống kê SpO2 hôm nay từ lịch sử đã đồng bộ
+  const spo2Pcts = spo2History.filter(s => s.percentage > 0 && isTodayRecord(s.timestamp)).map(s => s.percentage);
+  const minSpo2 = spo2Pcts.length > 0 ? Math.min(...spo2Pcts) : 0;
+  const maxSpo2 = spo2Pcts.length > 0 ? Math.max(...spo2Pcts) : 0;
+  const avgSpo2 = spo2Pcts.length > 0 ? Math.round(spo2Pcts.reduce((a, b) => a + b, 0) / spo2Pcts.length) : 0;
 
   return (
     <ScrollView 
